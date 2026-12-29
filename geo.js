@@ -112,6 +112,18 @@ export class Builder {
     return this;
   }
 
+  // 옆모습 [z, y, 너비 비율]을 양옆으로 밀어 만든 매끈한 껍데기. 옆면은 k만큼 오므리고 가운데 띠의 폭은 m
+  // o: {x,y,z,rx,ry,rz, k:옆면 크기, m:띠 비율, s:한쪽만 밀기}
+  shell(pr, w, c, o = {}) {
+    const M = mat(o), k = o.k ?? .72, m = o.m ?? .6, cz = pr.reduce((a, p) => a + p[0], 0) / pr.length, cy = pr.reduce((a, p) => a + p[1], 0) / pr.length, hull = this.hull;
+    const ring = (x, q) => pr.map(p => new THREE.Vector3(x * w * (p[2] ?? 1), cy + (p[1] - cy) * q, cz + (p[0] - cz) * q).applyMatrix4(M)), R = [ring(-1, k), ring(-m, 1), ring(m, 1), ring(1, k)], mid = new THREE.Vector3(0, cy, cz).applyMatrix4(M);
+    const put = (q, t) => { q = q.filter((p, i) => p.distanceToSquared(q[(i + 1) % q.length]) > 1e-6); if (q.length < 3) return; _a.subVectors(q[1], q[0]); _b.subVectors(q[2], q[0]); _n.crossVectors(_a, _b); if (_n.dot(_v.copy(q[0]).add(q[2]).multiplyScalar(.5).sub(mid)) < 0) q.reverse(); hull && q.length === 4 ? this.plate(q, t) : this.face(q, t); };
+    const E = tint(c, 1.28), n = pr.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; { const t0 = this.tile; this.tile = .8; const q = [R[1][i], R[1][j], R[2][j], R[2][i]]; if (hull && w > .24) { _a.subVectors(q[1], q[0]); _b.subVectors(q[2], q[0]); _n.crossVectors(_a, _b); if (_n.dot(_v.copy(q[0]).add(q[2]).multiplyScalar(.5).sub(mid)) < 0) q.reverse(); this.armor(q, c); } else put(q, c); this.tile = t0; } put([R[0][i], R[0][j], R[1][j], R[1][i]], E); put([R[2][i], R[2][j], R[3][j], R[3][i]], E); }
+    put(R[0].slice(), tint(c, .86)); put(R[3].slice(), tint(c, .86)); return this;
+  }
+  // 두 점을 잇는 가는 막대. 빛나는 선, 배관, 이음새에 쓴다
+  bar(a, b, w, h, c) { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); return this.box(w, h, l, c, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2, rx: Math.atan2(d[1], -d[2]), ry: Math.asin(-d[0] / l), c: 0 }); }
+
   // 양쪽 대칭으로 같은 부품을 붙인다
   both(fn) { fn(1); fn(-1); return this; }
 

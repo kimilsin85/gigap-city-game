@@ -23,7 +23,7 @@ function shape(body, trim, ring, eye) {
 export class Drones {
   constructor(scene, mat, battle) {
     this.B = battle; const W = col('#d5d6cc', 1.25), G = col('#5cff9a', 4);
-    this.mesh = [shape(col('#6d7274', 1.25), col('#90908a', 1.25), col('#c79a3a', 1.3), col('#ff5a2a', 6)), shape(W, col('#3f86d8', 1.9), col('#3f86d8', 1.9), G), shape(W, col('#d23a24', 1.9), col('#d23a24', 1.9), G)].map(g => { const m = new THREE.InstancedMesh(g, mat, CAP); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
+    this.mesh = [shape(col('#6d7274', 1.25), col('#90908a', 1.25), col('#c79a3a', 1.3), col('#ff5a2a', 6)), shape(W, col('#3fd9a4', 1.9), col('#3fd9a4', 1.9), G), shape(W, col('#d23a24', 1.9), col('#d23a24', 1.9), G)].map(g => { const m = new THREE.InstancedMesh(g, mat, CAP); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
   }
   clear() { this.B.drones = []; for (const m of this.mesh) m.count = 0; }
   // 정비형마다 두 대를 유지한다. 격추되면 잠시 뒤 등에서 다시 나온다
