@@ -5,7 +5,7 @@ import { Builder } from './geo.js';
 
 export const CLASSES = [
   {
-    id: 'falcon', name: '글리치', type: '소형', desc: '빠른 발과 양손 기관포. 측면으로 돌아 뒤를 칩니다.', perk: { name: '가속 사격', text: '부스터를 쓴 뒤 2초 동안 연사 속도 40% 증가' }, power: .6,
+    id: 'falcon', name: '글리치', type: '소형', desc: '빠른 발과 양손 기관포. 측면으로 돌아 뒤를 칩니다.', perk: { name: '가속 사격', text: '부스터를 쓴 뒤 2초 동안 연사 속도 40% 증가' }, power: .95,
     hp: 280, speed: 13, boost: 30, boostMax: 100, jet: true, r: 1.55, h: 4.7, eye: 3.95, turn: 1,
     main: { name: '30mm 양손 기관포', kind: 'gun', dmg: 9, rate: .095, mag: 60, reload: 1.9, spread: .011, range: 150 },
     sub: { name: '유도탄 4연장', kind: 'missile', n: 4, dmg: 26, cd: 7, splash: 3.5 },
