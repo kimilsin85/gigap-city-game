@@ -130,3 +130,40 @@ kbd{display:inline-block;font:600 12px/1.5 "Gigap Sans",sans-serif;padding:0 6px
 @media(max-width:900px) and (min-height:561px){#menu{grid-template:none/minmax(0,1fr);align-content:start;overflow:auto;gap:14px;padding:16px;background:rgba(24,17,20,.66)}#menu>*{grid-column:1!important}#menu header{flex-wrap:wrap;gap:8px 16px}#menu header p{order:3;width:100%}#mode{grid-template-columns:1fr 1fr}#pick{grid-template-columns:repeat(3,1fr)}#set .box{grid-template-columns:1fr;gap:14px;padding:18px}}
 @media(min-width:1600px) and (min-height:860px){#menu,#set{zoom:1.25}}@media(min-width:2300px) and (min-height:1200px){#menu,#set{zoom:1.7}}
 #menu header p{font-weight:600;text-shadow:0 1px 4px #000,0 0 10px rgba(0,0,0,.6)}#menu h1{text-shadow:0 2px 8px rgba(0,0,0,.45)}
+
+/* 전투 화면: 기체 장갑판처럼 모서리를 깎은 건메탈 판과 민트 빛줄 */
+#hud{--pl:rgba(13,19,21,.76);--mt:#54e6b4;--tx:#eef6f3;--sb:#b4c9c2;color:var(--tx)}
+#hud .nm,#hud .big small,#top small{color:var(--sb)}
+#left,#right{width:min(316px,38vw);padding:12px 20px 14px;isolation:isolate}#left{left:20px}#right{right:20px}
+#left::before,#right::before,#left::after,#right::after{content:"";position:absolute;z-index:-1}
+#left::before{inset:0;background:var(--pl);clip-path:polygon(0 0,calc(100% - 58px) 0,calc(100% - 40px) 18px,100% 18px,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%)}
+#right::before{inset:0;background:var(--pl);clip-path:polygon(58px 0,100% 0,100% 100%,16px 100%,0 calc(100% - 16px),0 18px,40px 18px)}
+#left::after,#right::after{top:0;bottom:0;width:4px;background:linear-gradient(var(--mt) 62%,transparent 62% 66%,var(--mt) 66% 74%,transparent 74% 78%,var(--mt) 78%);box-shadow:0 0 9px rgba(84,230,180,.55)}#left::after{left:0}#right::after{right:0}
+#hud .big span{font-size:56px;letter-spacing:.01em}#left .big span{color:#fff}
+#hud .bar{height:14px;margin-top:8px;background:rgba(180,210,200,.17);-webkit-mask:repeating-linear-gradient(105deg,#000 0 17px,transparent 17px 20px);mask:repeating-linear-gradient(105deg,#000 0 17px,transparent 17px 20px)}
+#hud .hp i{background:linear-gradient(90deg,#2fbf90,#7df3cb)}#hud .hp.low i{background:#ff5a3c}#hud .bo{height:7px;margin-top:5px}#hud .bo i{background:var(--go)}
+#left:has(.hp.low) .big span{color:#ff8468}#left:has(.hp.low)::after{background:#ff5a3c;box-shadow:0 0 10px #ff5a3c}
+#hud .am{height:9px;margin-top:6px}#hud .am i{background:#dfeee9;transform-origin:100% 0}#right.few .am i{background:#ff5a3c}#right.few .big span{color:#ff8468}#right.re .am i,#right.re .big span{background-color:var(--go)}#right.re .big span{background:none;color:var(--go)}#right .sub{margin-top:5px}
+#pkN{border-radius:0;background:rgba(84,230,180,.16);color:#a9f3d8;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);padding:1px 11px}#pkN.on{background:var(--go);color:#1c1606;font-weight:700}
+/* 점수와 시간 */
+#top{top:10px;gap:0;align-items:stretch}#top b{min-width:98px;padding:8px 18px 7px;font-size:36px;color:#fff}#top b:first-child{background:linear-gradient(90deg,rgba(18,104,78,.94),rgba(26,146,108,.94));clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,16px 100%)}#top b:last-child{background:linear-gradient(90deg,rgba(186,54,32,.94),rgba(130,34,22,.94));clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%,16px 100%)}#top b:last-child{clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,16px 100%)}
+#top>div{min-width:128px;margin:0 -9px;padding:6px 20px 5px;background:var(--pl);clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,16px 100%)}#top span{font-size:24px}#top small{display:block;line-height:1.2}
+.bossm #top,.wavem #top{top:8px;padding:0;background:none}
+/* 작은 맵 테두리 눈금 */
+#radar{left:12px;top:10px;width:180px;height:180px}
+/* 보스 체력 */
+#bossb{width:min(540px,48vw);padding:7px 22px 8px;background:var(--pl);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px))}#bossb .nm{color:#fff;font-size:16px}#bossb .bar{height:15px;margin-top:3px}#bossb .bar i{background:linear-gradient(90deg,#d98f1e,#ffd257)}#bossb .go{height:6px;margin-top:4px}#bossb .go i{background:var(--sb)}#bossb small{color:var(--sb);display:block;line-height:1.3;margin-top:2px}#bossb small:empty{display:none}
+/* 미사일: 색 규칙은 그대로(회색 채우는 중, 노랑 준비, 빨강 조준됨) */
+#pod{width:292px;border-radius:0;box-shadow:none;background:var(--pl);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:10px 18px 10px 14px}#pod::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(180,210,200,.4)}#pod kbd{border-radius:0;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}
+#pod .g{height:13px}#pod .g i,#pod .g::after{clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%)}#pod.rdy{box-shadow:none;background:rgba(58,42,8,.92)}#pod.rdy::before{background:var(--go)}#pod.lk{box-shadow:none;background:rgba(92,18,10,.93)}#pod.lk::before{background:#ff5a3c}#pod.lk em{color:#ffd0c4}
+/* 안내 글과 조작 안내, 격파 기록 */
+#tip{padding:7px 26px;background:linear-gradient(90deg,transparent,rgba(13,19,21,.74) 14% 86%,transparent)}#tip:empty{display:none}
+#hud #help{right:20px;bottom:186px}#help div{opacity:.9}#help kbd{border-radius:0;background:rgba(13,19,21,.8);box-shadow:inset 0 -2px 0 rgba(84,230,180,.5)}#help .on kbd{box-shadow:inset 0 -2px 0 var(--go)}
+#feed>div{width:max-content;margin:0 0 4px auto;padding:1px 14px 1px 18px;background:var(--pl);clip-path:polygon(9px 0,100% 0,100% 100%,0 100%)}#feed .me{text-decoration:none;color:#fff}
+#foe .bar{height:7px}#hud #bmap{border-radius:0;box-shadow:none;background:rgba(13,19,21,.88);border-top:3px solid var(--mt)}
+.tp .bossm #tip,.bossm #tip{top:max(19%,164px)}
+#streak span{text-shadow:0 1px 4px #000}
+@media(max-width:1100px){#left,#right{width:min(262px,34vw)}#pod{width:240px}}
+@media(max-height:620px){#hud .big span{font-size:44px}#left,#right{bottom:12px}}
+.touch #left,.touch #right{padding:6px 10px;width:180px}.touch #left{left:196px}
+#fps{left:22px;right:auto;top:196px}.touch #fps{top:auto;left:auto}
