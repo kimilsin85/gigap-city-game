@@ -5,9 +5,9 @@ import { Builder } from './geo.js';
 
 export const CLASSES = [
   {
-    id: 'falcon', name: '글리치', type: '소형', desc: '빠른 발과 기관포. 측면으로 돌아 뒤를 칩니다.', perk: { name: '가속 사격', text: '부스터를 쓴 뒤 2초 동안 연사 속도 40% 증가' }, power: .6,
+    id: 'falcon', name: '글리치', type: '소형', desc: '빠른 발과 양손 기관포. 측면으로 돌아 뒤를 칩니다.', perk: { name: '가속 사격', text: '부스터를 쓴 뒤 2초 동안 연사 속도 40% 증가' }, power: .6,
     hp: 280, speed: 13, boost: 30, boostMax: 100, jet: true, r: 1.55, h: 4.7, eye: 3.95, turn: 1,
-    main: { name: '30mm 기관포', kind: 'gun', dmg: 9, rate: .095, mag: 60, reload: 1.9, spread: .011, range: 150 },
+    main: { name: '30mm 양손 기관포', kind: 'gun', dmg: 9, rate: .095, mag: 60, reload: 1.9, spread: .011, range: 150 },
     sub: { name: '유도탄 4연장', kind: 'missile', n: 4, dmg: 26, cd: 7, splash: 3.5 },
     legs: { n: 2, a: 1.25, b: 1.45, hip: 1.95, w: .85, bend: -1, stride: 1.5, foot: .28 },
   },
@@ -67,7 +67,7 @@ export const TORSO_Y = .32;
 export const MUZZLE = { falcon: [.25, -.16, -2.8], bear: [.35, -.2, -3.9], heron: [.2, -.05, -5.1], rhino: [.28, -.1, -2.9], otter: [.26, -.16, -2.75], turtle: [.34, -.15, -3.5] };
 // 등 뒤 분사구(허리 기준)와 다리 분사구(무릎 기준)
 export const NOZZLE = { falcon: [.42, .65, 1.72, .5], bear: [.55, .95, 1.98, .66], heron: [.3, .95, 1.82, .42], rhino: [1.05, .8, 1.5, .6], otter: [.5, .65, 1.72, .52], turtle: [.5, .7, 2.12, .56] };
-export const SUBMUZ = { falcon: [-1.6, .9, -1.4], bear: [1.35, 2.6, -.9], heron: [-.95, 1.95, -.6], rhino: [1.3, 2.2, -1.05], otter: [-1.22, 2.1, -.9], turtle: [-1.15, 2.35, -.65] };
+export const SUBMUZ = { falcon: [-.3, .7, -1.1], bear: [1.35, 2.6, -.9], heron: [-.95, 1.95, -.6], rhino: [1.3, 2.2, -1.05], otter: [-1.22, 2.1, -.9], turtle: [-1.15, 2.35, -.65] };
 
 // 같은 부품끼리 한 번에 그린다. 기체가 32대여도 그리기 횟수가 늘지 않는다
 export class MechRenderer {
@@ -139,6 +139,7 @@ export class Rig {
     this.armR.rotation.x = m.pitch * .7 - this.lean; this.armR.position.z = ARM[this.cls.id][2] + this.kick * .4;
     this.armL.rotation.x = m.pitch * .7 - this.lean;
     const rl = m.reT > 0 ? 1 : 0; this.rl = lerp(this.rl || 0, rl, k * .8); this.armR.rotation.x -= this.rl * .3; this.armR.rotation.z = this.rl * -.25; if (this.cls.id === 'turtle') this.armL.position.z = ARM.turtle[2] + (m.alt ? this.kick * .4 : 0);
+    if (this.cls.id === 'falcon') { this.armL.position.z = ARM.falcon[2] + this.kick * .4; this.armL.rotation.x -= this.rl * .3; this.armL.rotation.z = this.rl * .25; }
     if (this.cls.id === 'rhino') { // 방패: 모으면 팔을 당겨 그 뒤에 숨긴다
       const g = m.gd ?? 0, h = this.sh = g * g * (3 - 2 * g); this.armR.rotation.y = h * .5; this.armL.rotation.y = -h * .5; this.armR.position.z += h * .85; this.armL.position.z = ARM.rhino[2] + h * .85;
       for (const [o, s] of [[this.shR, 1], [this.shL, -1]]) { const w = Math.sin(h * Math.PI); o.position.set(s * (lerp(2.5, 1.08, h) + w * .25), lerp(.75, .7, h) + this.bob, lerp(-.55, -2.35, h) - w * .3); o.rotation.set(m.pitch * .35 * h - this.lean, s * lerp(-1.2, 0, h), 0); }

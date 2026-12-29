@@ -137,7 +137,7 @@ export class Battle {
     if (o.me) o.shake = 1; if (mine) this.on.ram?.(o, p, x, z);
   }
   shove(m, dt) { m.kT -= dt; const q = .3 + .7 * Math.max(0, m.kT / m.kD); m.vel.x = m.kx * q; m.vel.z = m.kz * q; if (Math.random() < dt * 34) this.fx.dust(m.pos.x, groundAt(m.pos.x, m.pos.z, m.pos.y + 1), m.pos.z, .9); if (m.pos.y < .6 && Math.random() < dt * 40) this.fx.ember(m.pos.x + rand(-1, 1), m.pos.y + .2, m.pos.z + rand(-1, 1), m.vel.x * .5 + rand(-4, 4), rand(2, 6), m.vel.z * .5 + rand(-4, 4), .4); }
-  muzzle(m, o, sub) { const p = (sub ? SUBMUZ : MUZZLE)[m.cls.id]; o.set(m.alt ? -p[0] : p[0], p[1], p[2]).applyMatrix4((sub ? m.rig.torso : m.alt ? m.rig.armL : m.rig.armR).matrixWorld); if (m.me && this.firstPerson) { this.fwd(m.yaw, m.pitch, d); e.crossVectors(d, UP).normalize(); o.copy(m.eye).addScaledVector(d, 3.4).addScaledVector(e, sub && m.cls.id === 'falcon' || m.alt ? -1.2 : 1).addScaledVector(UP, sub ? .3 : -.75); if (m.zoom) o.addScaledVector(d, 7).addScaledVector(UP, -1.4); } return o; }
+  muzzle(m, o, sub) { const p = (sub ? SUBMUZ : MUZZLE)[m.cls.id], alt = m.alt && !sub; o.set(alt ? -p[0] : p[0], p[1], p[2]).applyMatrix4((sub ? m.cls.id === 'falcon' ? m.rig.armL : m.rig.torso : alt ? m.rig.armL : m.rig.armR).matrixWorld); if (m.me && this.firstPerson) { this.fwd(m.yaw, m.pitch, d); e.crossVectors(d, UP).normalize(); o.copy(m.eye).addScaledVector(d, 3.4).addScaledVector(e, sub && m.cls.id === 'falcon' || alt ? -1.2 : 1).addScaledVector(UP, sub ? .3 : -.75); if (m.zoom) o.addScaledVector(d, 7).addScaledVector(UP, -1.4); } return o; }
 
   tip(m) { this.muzzle(m, b); if (m.me && this.firstPerson) { this.fwd(m.yaw, m.pitch, d); e.crossVectors(d, UP).normalize(); b.copy(m.eye).addScaledVector(d, 3.4).addScaledVector(e, 1.6).addScaledVector(UP, -1.1); } } // 1인칭에서는 화면의 포구 끝에 맞춘다
   // 레이저 포: 누르는 동안 모으고 놓으면 쏜다. 모은 만큼 세다
@@ -205,11 +205,14 @@ export class Battle {
     if (m.safe > 0 && (k.fire || k.sub)) m.safe = 0;
     if (M.kind === 'laser') this.laser(m, M, dt); else if (k.fire && m.fireT <= 0 && m.reT <= 0 && m.ammo > 0 && m.gd < .35 && !m.fixT) {
       m.fireT = M.rate / (L.id === 'falcon' && m.haste > 0 ? 1.4 : 1) + Math.min(0, m.fireT > -dt ? m.fireT : 0); m.ammo--; m.spot = Math.max(m.spot, 1.5); m.rig.kick = Math.min(1, m.rig.kick + (M.kind === 'gun' ? .35 : M.kind === 'flame' ? .05 : 1));
-      m.alt = m.siege && !m.alt; this.muzzle(m, b); const sp = m.zoom ? .0006 : M.spread * (m.bot ? 1.6 : 1) * (m.ground ? 1 : 1.6), snd = m.me ? null : m.pos;
+      m.alt = (m.siege || L.id === 'falcon') && !m.alt; // 시즈 모드는 양팔을 번갈아, 글리치는 양팔로 함께 쏜다
+      this.muzzle(m, b); const sp = m.zoom ? .0006 : M.spread * (m.bot ? 1.6 : 1) * (m.ground ? 1 : 1.6), snd = m.me ? null : m.pos;
       const ay = Math.atan2(-m.dir.x, -m.dir.z), ap = Math.asin(clamp(m.dir.y, -1, 1)); this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); if (m.me) this.on.fire?.(m, M.kind);
       if (M.kind === 'gun' || M.kind === 'rail') {
         const wall = ray(m.eye, c, M.range), t = this.hitMech(m.eye, c, wall, m.team, m), len = this.hitT; e.copy(m.eye).addScaledVector(c, len); d.subVectors(e, b); const tl = d.length(); d.divideScalar(tl || 1);
-        if (M.kind === 'gun') { this.fx.tracer(b, d, tl, bulletOf(m, this), .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .75); S.play(m.me ? 'g-mg' : 'g-enemy', snd, m.me ? .55 : .5, .68, .04); if (m.me) m.shake = Math.max(m.shake, .1); }
+        if (M.kind === 'gun') { this.fx.tracer(b, d, tl, bulletOf(m, this), .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .75);
+          if (L.id === 'falcon') { const q = e.clone(); m.alt = !m.alt; this.muzzle(m, b); m.alt = !m.alt; e.copy(q); d.subVectors(e, b); const l2 = d.length(); d.divideScalar(l2 || 1); this.fx.tracer(b, d, l2, bulletOf(m, this), .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .75); } // 반대쪽 팔의 총알. 피해는 두 줄기를 합쳐 한 발로 셈한다
+          S.play(m.me ? 'g-mg' : 'g-enemy', snd, m.me ? .55 : .5, .68, .04); if (m.me) m.shake = Math.max(m.shake, .1); }
         else { this.fx.beam(b, d, tl, new THREE.Color(1.6, 3.4, 6), m.zoom ? .07 : .16); this.fx.beam(b, d, tl, new THREE.Color(.25, .7, 1.8), m.zoom ? .2 : .5, .55); if (!(m.me && m.zoom)) { this.fx.muzzle(b, d, 1.6); this.fx.flash(b.x, b.y, b.z, 160, .2); } S.heavyShot(snd); if (m.me) m.shake = .8; }
         if (t) { this.dent(t, m.eye, c, e, M.kind === 'rail' ? 1.05 : .55); this.hurt(t, M.dmg, m, e, 'hit'); this.fx.spark(e.x, e.y, e.z, a.copy(c).negate(), M.kind === 'rail' ? 16 : 5, 1); if (Math.random() < .4) S.clang(t.me ? null : t.pos, .3); }
         else if (len < M.range - .1) { ray(m.eye, c, M.range); this.fx.spark(e.x, e.y, e.z, hitN, M.kind === 'rail' ? 12 : 4); if (!this.dents.onWall(e, c, M.kind === 'rail' ? 1.5 : .62) && MAP === 'park' && Math.abs(e.x) < W - 1 && Math.abs(e.z) < D - 1) this.fx.mark(e.x, e.y, e.z, hitN, .5); }

@@ -48,9 +48,9 @@ export class Feel {
   time(dt) { if (this.stop <= 0) return dt; this.stop -= dt; return dt * .12; }
 
   fire(m, kind) {
-    const s = this.sp, id = m.cls.id, K = KICK[m.siege ? 'siege' : kind]; if (!K) return; const a = this.amount * (this.tp ? .65 : 1) * (kind === 'laser' ? .3 + m.pow * .7 : 1), blue = kind === 'rail' || kind === 'laser', side = m.alt ? -1 : 1; if (this.tp && K[0] > .15) m.jolt = Math.min(.9, (m.jolt || 0) + (K[0] > 1 ? .85 : .09)); this.side = side;
+    const s = this.sp, id = m.cls.id, K = KICK[m.siege ? 'siege' : kind]; if (!K) return; const a = this.amount * (this.tp ? .65 : 1) * (kind === 'laser' ? .3 + m.pow * .7 : 1), blue = kind === 'rail' || kind === 'laser', side = m.alt || (kind === 'missile' && id === 'falcon') ? -1 : 1; if (this.tp && K[0] > .15) m.jolt = Math.min(.9, (m.jolt || 0) + (K[0] > 1 ? .85 : .09)); this.side = side;
     s.p.push(K[0] * a); s.y.push(rand(-1, 1) * K[1] * a); s.r.push(rand(.4, 1) * (Math.random() < .5 ? -1 : 1) * K[2] * a); s.b.push(K[6] * a * .1);
-    if (side > 0) { s.z.push(K[3]); s.g.push(K[4]); } else s.l.push(K[3]);
+    if (side > 0) { s.z.push(K[3]); s.g.push(K[4]); } else s.l.push(K[3]); if (id === 'falcon' && kind === 'gun') { side > 0 ? s.l.push(K[3]) : (s.z.push(K[3]), s.g.push(K[4])); this.eject(-side, 1); }
     this.heat = Math.min(1, this.heat + (kind === 'gun' ? .05 : .4)); S.shotBody(m.siege ? 'siege' : kind); if (K[0] > 1) this.buzz(35); else if (kind !== 'flame') this.buzz(8);
     if (K[5]) { this.fT = this.fM = K[5] > 1.5 ? .085 : .045; this.fS = K[5] * rand(.8, 1.2) * .42; this.flash.rotation.z = rand(0, 6); this.fSide = side; const c = blue ? [1.2, 3, 6] : [3, 1.4, .42]; this.star.material.color.setRGB(...c); this.jet[0].material.color.setRGB(...c); this.light.color.set(blue ? '#7fd0ff' : '#ffb35c'); this.lP = K[5] * 5; }
     else if (kind === 'flame') { this.light.color.set('#ff8a3c'); this.lP = rand(3, 6); this.fSide = 1; this.lT = .08; }
