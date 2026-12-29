@@ -261,7 +261,7 @@ export class Battle {
       }
       s.p.copy(e); if (s.kind !== 'shell') this.fx.trail(s, d, l);
       else if (s.kind === 'shell' && Math.random() < .7) this.fx.add(s.p.x, s.p.y, s.p.z, 0, 0, 0, .35, .14, .45, .6, .55, .5, .3, 0, 0, 1);
-      this._q.setFromUnitVectors(a.set(0, 0, -1), d); this._m.compose(s.p, this._q, a.setScalar(s.kind === 'shell' ? .7 : 1)); if (s.kind === 'shell') this.fx.st.push({ a: V().copy(s.p).addScaledVector(d, -Math.min(7, 1 + (s.far = (s.far || 0) + l))), b: V().copy(s.p).addScaledVector(d, .4), w: .34, c: bulletOf(s.by, this)[1] }); this.shell.setMatrixAt(n, this._m); { const C = s.kind === 'shell' ? bulletOf(s.by, this)[1] : MISSILE; this.shell.instanceColor.setXYZ(n, C.r, C.g, C.b); } n++; return true;
+      this._q.setFromUnitVectors(a.set(0, 0, -1), d); this._m.compose(s.p, this._q, a.setScalar(s.kind === 'shell' ? .7 : 1)); if (s.kind === 'shell') this.fx.st.push({ a: V().copy(s.p).addScaledVector(d, -Math.min(11, 1 + (s.far = (s.far || 0) + l))), b: V().copy(s.p).addScaledVector(d, .4), w: .34, c: bulletOf(s.by, this)[1] }); this.shell.setMatrixAt(n, this._m); { const C = s.kind === 'shell' ? bulletOf(s.by, this)[1] : MISSILE; this.shell.instanceColor.setXYZ(n, C.r, C.g, C.b); } n++; return true;
     });
     this.shell.count = n; this.shell.instanceMatrix.needsUpdate = this.shell.instanceColor.needsUpdate = true;
   }

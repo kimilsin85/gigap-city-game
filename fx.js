@@ -46,15 +46,16 @@ export class FX {
     sg.setAttribute('iA', this.aA = A(this.sA, 4)); sg.setAttribute('iB', this.aB = A(this.sB, 4)); sg.setAttribute('iC', this.aS = A(this.sC, 3)); sg.instanceCount = 0;
     const sm = new THREE.Mesh(sg, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: `attribute vec4 iA,iB;attribute vec3 iC;varying vec2 u;varying vec3 c;varying float a;
+      vertexShader: `attribute vec4 iA,iB;attribute vec3 iC;varying vec2 u;varying vec3 c;varying float a,bl;
       void main(){vec3 p=(modelViewMatrix*vec4(iA.xyz,1.)).xyz,q=(modelViewMatrix*vec4(iB.xyz,1.)).xyz;float w0=iA.w;
       if(p.z>-.3&&q.z<-.3)p=mix(q,p,(-.3-q.z)/(p.z-q.z));if(q.z>-.3&&p.z<-.3)q=mix(p,q,(-.3-p.z)/(q.z-p.z));
       vec3 m=mix(p,q,position.x),s=cross(q-p,m);float l=length(s);s=l>1e-5?s/l:vec3(1.,0.,0.);vec3 f=normalize(cross(m,s));if(dot(f,q-p)<0.)f=-f;
-      float w=max(w0,-m.z*.0026);u=vec2(position.x,position.y);c=iC;a=iB.w*w0/w*smoothstep(1.2,7.,-m.z);
+      float B=step(2.,iB.w),w=max(w0,-m.z*mix(.0026,.0062,B));bl=B;u=vec2(position.x,position.y);c=iC;a=mix(iB.w*w0/w,iB.w-2.,B)*smoothstep(1.2,7.,-m.z);
       m+=s*position.y*w+f*(position.x*2.-1.)*w;gl_Position=projectionMatrix*vec4(m,1.);}`,
-      fragmentShader: `varying vec2 u;varying vec3 c;varying float a;
+      fragmentShader: `varying vec2 u;varying vec3 c;varying float a,bl;
       void main(){float t=u.x,v=abs(u.y),h=smoothstep(1.,.93,t),b=pow(t,1.25)*h,g=exp(-v*v*5.)*(1.-v),k=exp(-v*v*42.);
       float e=clamp((g*.62+k)*b*a*1.5,0.,1.);if(e<.004)discard;vec3 o=mix(c*vec3(1.2,.5,.3),c*vec3(1.5,1.25,1.1),smoothstep(.1,.75,t));o=mix(o,c.g>c.r?vec3(.15,1.7,.55):vec3(2.6,1.45,.36),k*smoothstep(.6,.97,t)*.75);
+      if(bl>.5){float q=smoothstep(.62,.2,v),z=smoothstep(.34,.0,v)*smoothstep(.45,.95,t);e=clamp((1.-smoothstep(.55,1.,v))*pow(t,.8)*h*a,0.,1.);if(e<.004)discard;o=mix(vec3(.12,.02,.0),mix(vec3(1.1,.2,.0),vec3(1.8,.6,.02),t),q);o=mix(o,vec3(3.4,1.9,.3),z);}
       gl_FragColor=vec4(o,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -89,12 +90,12 @@ export class FX {
     this.lnl = this.lnl.filter(t => (t.t += dt) < t.l); this.ln.forEach((m, i) => { this.lnl.forEach((t, j) => { const w = t.w * [.8, 2, 4][i] * Math.pow(1 - t.t / t.l, .7); this._q.setFromUnitVectors(this._a.set(0, 0, -1), t.d); this._m.compose(t.o, this._q, this._b.set(w, w, t.len)); m.setMatrixAt(j, this._m); }); m.count = this.lnl.length; if (m.count) m.instanceMatrix.needsUpdate = true; });
     let n = 0; this.sn = 0; this.trl = this.trl.filter(t => (t.t += dt) < t.l);
     for (const t of this.trl) {
-      const L = t.len; if (t.flow) { this.streak(t.o, this._b.copy(t.d).multiplyScalar(L).add(t.o), t.w, t.c[0], 1); continue; } if (!t.beam) { const e = t.t / t.l * L, h = Math.max(0, e - t.n); this.streak(this._a.copy(t.d).multiplyScalar(h).add(t.o), this._b.copy(t.d).multiplyScalar(e).add(t.o), t.w * 2.3, t.c[1], t.k); continue; }
+      const L = t.len; if (t.flow) { this.streak(t.o, this._b.copy(t.d).multiplyScalar(L).add(t.o), t.w, t.c[0], 1); continue; } if (!t.beam) { const e = t.t / t.l * L, h = Math.max(0, e - t.n); if (t.g) this.streak(this._a.copy(t.d).multiplyScalar(Math.max(0, e - t.n * 2.6)).add(t.o), this._b.copy(t.d).multiplyScalar(e).add(t.o), t.w * 1.5, t.c[1], .3); this.streak(this._a.copy(t.d).multiplyScalar(h).add(t.o), this._b.copy(t.d).multiplyScalar(e).add(t.o), t.w * 2.3, t.c[1], t.g ? t.k + 2 : t.k); continue; }
       if (n >= TR) break; const h = 0, e = L, w = t.w * (1 - t.t / t.l);
       this._b.copy(t.d).multiplyScalar(h).add(t.o); this._q.setFromUnitVectors(this._a.set(0, 0, -1), t.d);
       this._m.compose(this._b, this._q, this._a.set(w, w, Math.max(.1, e - h))); this.tr.setMatrixAt(n, this._m); this.tr.setColorAt(n, this._col.copy(t.c).multiplyScalar(t.beam ? 1 - t.t / t.l : 1)); n++;
     }
-    for (const t of this.st) this.streak(t.a, t.b, t.w, t.c, 1);
+    for (const t of this.st) this.streak(t.a, t.b, t.w, t.c, 3);
     this.em = this.em.filter(t => { if ((t.t += dt) >= t.l) return false; const k = Math.exp(-1.5 * dt); t.v.multiplyScalar(k); t.v.y -= 22 * (this.gm || 1) * dt; t.p.addScaledVector(t.v, dt); if (t.p.y < .04) { t.p.y = .04; t.v.y *= -.35; } this.streak(this._a.copy(t.p).addScaledVector(t.v, -.026), t.p, t.w, EMBER, Math.min(1, (1 - t.t / t.l) * 1.8)); return true; });
     this.sg.instanceCount = this.sn; for (const [a, k] of [[this.aA, 4], [this.aB, 4], [this.aS, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.sn * k); a.needsUpdate = true; }
     this.tr.count = n; this.tr.instanceMatrix.needsUpdate = this.tr.instanceColor.needsUpdate = true;
@@ -111,7 +112,7 @@ export class FX {
   glow(p, s, l = .08) { this.add(p.x, p.y, p.z, 0, 0, 0, l, s * 2.2, s * 1.8, .02, .22, 1.3, .6, 1, 0); this.add(p.x, p.y, p.z, 0, 0, 0, l, s * 1.5, s * 1.2, .02, .35, 3, .8, 1, 1); this.add(p.x, p.y, p.z, 0, 0, 0, l, s * .6, s * .5, .8, 2.4, 6, 1, 1, 1); }
   burst(p, s) { const R = () => Math.random() * 2 - 1; this.glow(p, 2.2 * s, .16); this.add(p.x, p.y, p.z, 0, 0, 0, .28, s, 4.2 * s, .25, .9, 3.2, .7, 3, 1); this.flash(p.x, p.y, p.z, 200 * s, .22, '#4aa8ff'); for (let i = 0; i < 16 * s; i++) this.add(p.x, p.y, p.z, R() * 15, R() * 12 + 3, R() * 15, .25 + Math.random() * .3, .2, .04, .5, 1.8, 6, 1, 1, 1, 1.4, 16); }
   flash(x, y, z, pow, t, c = '#ffb066') { if (this.light.intensity > pow) return; this.light.color.set(c); this.light.position.set(x, y, z); this.lp = pow; this.lt = this.lm = t; }
-  tracer(o, d, len, c, w = .07) { this.trl.push({ o: o.clone(), d: d.clone(), len, t: 0, l: Math.max(.03, len / 260), c, w, n: 4 + Math.random() * 4.5, k: .55 + Math.random() * .45 }); } // 길이와 밝기를 한 발마다 다르게
+  tracer(o, d, len, c, w = .07) { this.trl.push({ o: o.clone(), d: d.clone(), len, t: 0, l: Math.max(.055, len / 190), c, w, n: 8 + Math.random() * 5, k: .85 + Math.random() * .15, g: 1 }); } // 길이와 밝기를 한 발마다 다르게
   streak(a, b, w, c, k) { const i = this.sn; if (i >= ST) return; this.sn++; this.sA.set([a.x, a.y, a.z, w], i * 4); this.sB.set([b.x, b.y, b.z, k], i * 4); this.sC.set([c.r, c.g, c.b], i * 3); }
   ember(x, y, z, vx, vy, vz, l, w = .05) { if (this.em.length < 420) this.em.push({ p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), t: 0, l, w }); }
   beam(o, d, len, c, w = .35, l = .4) { this.trl.push({ o: o.clone(), d: d.clone(), len, t: 0, l, c, w, beam: 1 }); }
