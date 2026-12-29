@@ -94,11 +94,12 @@ function begin(test) {
 function toMenu() { state = 'menu'; release(); $('menu').hidden = false; $('hud').hidden = $('touch').hidden = $('over').hidden = true; for (const k of ['boost', 'flame', 'sh', 'wind']) S.loop(k, 0); S.hum(0); S.fixHand(0); B.mechs.length = B.shots.length = B.debris.length = 0; B.shell.count = 0; B.over = true; B.boss?.dispose(); B.boss = null; B.wave?.clear(); B.wave = null; B.air.clear(); $('streak').hidden = true; setPick(pick); shX = 1e9; }
 
 /* ---------- 입력 ---------- */
-const K = {}, mouse = { l: 0, r: 0 }, T = { x: 0, y: 0, fire: 0, sub: 0, boost: 0, jump: 0, re: 0 }; let locked = false, noLock = false;
-function grab() { if (isTouch) return; try { const p = $('gl').requestPointerLock?.(); p?.catch?.(() => { noLock = true; }); } catch { noLock = true; } }
+const K = {}, mouse = { l: 0, r: 0 }, T = { x: 0, y: 0, fire: 0, sub: 0, boost: 0, jump: 0, re: 0 }; let locked = false, noLock = false, okLock = false; // okLock: 한 번이라도 마우스를 가둔 적이 있으면, 잠깐 거절돼도 다음 클릭에 다시 가둔다
+const lockFail = () => { if (!okLock) noLock = true; else if (state === 'play') tip('화면을 클릭하면 다시 조준합니다', 3); };
+function grab() { if (isTouch) return; try { const p = $('gl').requestPointerLock?.(); p?.catch?.(lockFail); } catch { lockFail(); } }
 function release() { if (document.pointerLockElement) document.exitPointerLock(); for (const k in K) K[k] = 0; mouse.l = mouse.r = 0; }
-document.addEventListener('pointerlockchange', () => { locked = !!document.pointerLockElement; if (locked) noLock = false; else if (state === 'play' && !bench) pause(); });
-document.addEventListener('pointerlockerror', () => { noLock = true; if (state === 'play') tip('마우스를 가둘 수 없는 화면입니다. 화살표 키로도 돌아볼 수 있습니다', 5); });
+document.addEventListener('pointerlockchange', () => { locked = !!document.pointerLockElement; if (locked) { noLock = false; okLock = true; } else if (state === 'play' && !bench) pause(); });
+document.addEventListener('pointerlockerror', () => { lockFail(); if (noLock && state === 'play') tip('마우스를 가둘 수 없는 화면입니다. 화살표 키로도 돌아볼 수 있습니다', 5); });
 function look(dx, dy) { const m = B?.me; if (state !== 'play' || !m?.alive || m.bot) return; const s = .0021 * +$('oS').value * (1 - zoomK * .74); m.yaw -= dx * s; m.pitch = clamp(m.pitch - dy * s, -.95, .95); }
 addEventListener('mousemove', e => { if (locked || noLock) look(clamp(e.movementX, -300, 300), clamp(e.movementY, -300, 300)); });
 $('gl').addEventListener('mousedown', e => { if (isTouch) return; if (state === 'play' && !locked && !noLock && !bench) return grab(); e.button === 2 ? mouse.r = 1 : e.button === 0 && (mouse.l = 1); });

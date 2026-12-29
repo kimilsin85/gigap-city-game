@@ -167,3 +167,9 @@ kbd{display:inline-block;font:600 12px/1.5 "Gigap Sans",sans-serif;padding:0 6px
 @media(max-height:620px){#hud .big span{font-size:44px}#left,#right{bottom:12px}}
 .touch #left,.touch #right{padding:6px 10px;width:180px}.touch #left{left:196px}
 #fps{left:22px;right:auto;top:196px}.touch #fps{top:auto;left:auto}
+
+/* 일시정지와 결과 창의 단추 */
+#card button{min-height:52px;padding:0 28px;border:0;font-weight:700;color:var(--ink);background:rgba(180,210,200,.16);clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}#card button:hover{background:rgba(180,210,200,.3)}#card .pri{background:var(--go);color:#241a10;font-size:20px}#card .pri:hover{background:#ffe08a}
+#over{background:rgba(9,14,16,.62)}#card,#card.res{background:#151d20;border-radius:0;border-top:3px solid #54e6b4}#card>p{color:#b4c9c2}
+/* 앱 안의 작은 창 */
+@media(max-height:560px){#left,#right{padding:7px 16px 9px;bottom:8px}#hud .big span{font-size:34px}#hud .bar{height:10px;margin-top:4px}#hud .bo,#hud .am{height:5px;margin-top:4px}#right .sub{margin-top:2px;font-size:14px}#pod{bottom:8px}#radar{width:132px;height:132px}#fps{top:146px}#top b{font-size:26px;padding:5px 16px}#top span{font-size:19px}.tp .bossm #tip,.bossm #tip{top:150px}}
