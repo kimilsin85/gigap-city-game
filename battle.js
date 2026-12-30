@@ -20,6 +20,7 @@ const LV = [ // 난이도: 조준 오차, 회전 속도, 반응 시간, 피해 �
 const SHOVE = { falcon: 31, bear: 20, heron: 29, rhino: 23, otter: 28, turtle: 18 }; // 들이받혔을 때 밀리는 세기. 무거울수록 덜 밀린다
 const MISSILE = new THREE.Color('#c9c6bd');
 
+const hM = new THREE.Matrix4(), hO = new THREE.Vector3(), hD = new THREE.Vector3(), hP = new THREE.Vector3();
 export class Battle {
   constructor(scene, fx, renderer, mat) {
     this.scene = scene; this.fx = fx; this.R = renderer; this.mechs = []; this.shots = []; this.debris = []; this.drones = []; this.score = [0, 0]; this.time = 0; this.haze = 0; this.level = 1; this.on = {}; this.over = true;
@@ -97,7 +98,7 @@ export class Battle {
     if ((k.jump || (up && m.boost > 12)) && m.ground) { if (up) S.whoosh(m.me ? null : m.pos); m.vel.y = 11; m.ground = false; m.pos.y += .02; }
     m.jet = false; if ((k.jump || up) && !m.ground && L.jet && m.vel.y < vmax && m.boost > 0) { m.vel.y += (MAP === 'mars' ? 38 : 52) * dt; m.boost -= 38 * dt; m.boostWait = .5; m.jet = true; }
     if (!m.ground) m.vel.y -= (MAP === 'mars' ? 11 : 26) * dt; // 화성은 중력이 약하다
-    const ox = m.pos.x, oz = m.pos.z; m.pos.x += m.vel.x * dt; m.pos.z += m.vel.z * dt; const vy = m.vel.y, ny = m.pos.y + vy * dt; if (this.boss && m.pos.y < 7) for (const l of this.boss.legs) { const dx = m.pos.x - l.p.x, dz = m.pos.z - l.p.z, q = Math.hypot(dx, dz), r = L.r + 1.9; if (q < r && l.p.y < 4) { if (L.dash && m.boosting && m.ram <= 0 && this.boss.alive && this.boss.team !== m.team) this.ram(m, this.boss, -dx / (q || 1), -dz / (q || 1)); m.pos.x += dx / (q || 1) * (r - q); m.pos.z += dz / (q || 1) * (r - q); } } pushOut(m.pos, L.r, L.h);
+    const ox = m.pos.x, oz = m.pos.z; m.pos.x += m.vel.x * dt; m.pos.z += m.vel.z * dt; const vy = m.vel.y, ny = m.pos.y + vy * dt; if (this.boss && m.pos.y < 7) for (const l of this.boss.legs) { const dx = m.pos.x - l.p.x, dz = m.pos.z - l.p.z, q = Math.hypot(dx, dz), r = L.r + 1.9; if (q < r && l.p.y < 4) { if (L.dash && m.dG > 0 && m.ram <= 0 && this.boss.alive && this.boss.team !== m.team) this.ram(m, this.boss, -dx / (q || 1), -dz / (q || 1)); m.pos.x += dx / (q || 1) * (r - q); m.pos.z += dz / (q || 1) * (r - q); } } pushOut(m.pos, L.r, L.h);
     if (m.kT > 0 && Math.hypot(m.pos.x - ox, m.pos.z - oz) < Math.hypot(m.vel.x, m.vel.z) * dt * .45) { m.kT = 0; m.vel.x *= -.12; m.vel.z *= -.12; m.jolt = -(m.jolt || 0); S.crash(m.me ? null : m.pos, .45); this.fx.dust(m.pos.x, m.pos.y, m.pos.z, 2.2); this.fx.spark(m.pos.x, m.pos.y + 2.5, m.pos.z, UP, 10, 1); if (m.me) m.shake = .9; } // 밀려나다 벽에 부딪힘
     m.pos.x = clamp(m.pos.x, -W + L.r, W - L.r); m.pos.z = clamp(m.pos.z, -D + L.r, D - L.r);
     const g = groundAt(m.pos.x, m.pos.z, Math.max(m.pos.y, ny));
@@ -117,7 +118,7 @@ export class Battle {
       m.dT = D.t; m.dW = m.bot ? rand(.4, .7) : D.t + .06; m.boost -= D.cost; m.boostWait = .35; m.th = 1.5; const r = m.dx * Math.cos(m.yaw) - m.dz * Math.sin(m.yaw); if (m.me) this.on.boost?.(r); S.burst(m.me ? null : m.pos);
       const x = m.pos.x, y = m.pos.y, z = m.pos.z; if (m.ground) this.fx.dust(x, y, z, 1.8); if (!(m.me && this.firstPerson)) { this.fx.flash(x - m.dx * 2, y + 2, z - m.dz * 2, 190, .22); for (let i = 0; i < 12; i++) this.fx.add(x - m.dx * 1.4 + rand(-.7, .7), y + rand(1.4, 3), z - m.dz * 1.4 + rand(-.7, .7), -m.dx * rand(8, 26) + rand(-3, 3), rand(-2, 3), -m.dz * rand(8, 26) + rand(-3, 3), rand(.18, .4), rand(.7, 1.2), .2, 4.6, 1.9, .5, .85, 0, 1, 2); }
     }
-    m.dK = k.boost; m.boosting = m.dT > 0; if (!m.boosting && m.boostWait <= 0) m.boost = Math.min(m.cls.boostMax, m.boost + 45 * dt);
+    m.dK = k.boost; m.boosting = m.dT > 0; m.dG = m.boosting ? .15 : (m.dG || 0) - dt; if (!m.boosting && m.boostWait <= 0) m.boost = Math.min(m.cls.boostMax, m.boost + 45 * dt);
   }
   mend(by, n, amt) { const v = Math.min(amt, n.cls.hp - n.hp); if (v <= 0) return 0; n.hp += v; n.heal = .2; if (n !== by) by.fixed += v; return v; }
   // 수리 광선이 닿을 다친 아군. 사용자는 보고 있는 쪽에서, AI는 가까운 순으로 고른다
@@ -125,13 +126,13 @@ export class Battle {
     let best = null, q = 1e9; for (const n of this.mechs) { if (!n.alive || n === m || n.team !== m.team || n.hp > n.cls.hp * (n === m.fixT ? .9999 : m.bot ? .92 : .99)) continue; this.center(n, a); d.subVectors(a, m.eye); const l = d.length(); if (l > range) continue; const c = d.dot(m.dir) / l; if (!m.bot && c < .82) continue; const r = m.bot ? l * (n === m.fixT ? .6 : 1) + n.hp / n.cls.hp * 10 : (1 - c) * 60 + l * .1; if (r < q && sees(m.eye, a)) { q = r; best = n; } } return best;
   }
   bump(m, n) {
-    if (!m.alive || !n.alive || Math.abs(m.pos.y - n.pos.y) > 4) return; const dx = n.pos.x - m.pos.x, dz = n.pos.z - m.pos.z, r = (m.cls.r + n.cls.r) * .92, q = dx * dx + dz * dz; if (q > r * r) return;
-    const l = Math.sqrt(q) || .01, k = (r - l) / 2 / l; m.pos.x -= dx * k; m.pos.z -= dz * k; n.pos.x += dx * k; n.pos.z += dz * k;
-    if (m.team === n.team) return; for (const [p, o, s] of [[m, n, 1], [n, m, -1]]) if (p.cls.id === 'rhino' && p.boosting && p.ram <= 0 && (p.vel.x * dx + p.vel.z * dz) * s / l > 14) this.ram(p, o, dx / l * s, dz / l * s);
+    if (!m.alive || !n.alive || Math.abs(m.pos.y - n.pos.y) > 4) return; const dx = n.pos.x - m.pos.x, dz = n.pos.z - m.pos.z, r = (m.cls.r + n.cls.r) * .92, q = dx * dx + dz * dz, far = m.team !== n.team && (m.dG > 0 || n.dG > 0) ? r + 1.2 : r; if (q > far * far) return; // 돌진 중에는 내민 팔과 방패 길이만큼 먼저 닿는다
+    const l = Math.sqrt(q) || .01, k = Math.max(0, r - l) / 2 / l; m.pos.x -= dx * k; m.pos.z -= dz * k; n.pos.x += dx * k; n.pos.z += dz * k;
+    if (m.team === n.team) return; for (const [p, o, s] of [[m, n, 1], [n, m, -1]]) if (p.cls.id === 'rhino' && p.dG > 0 && p.ram <= 0 && (p.vel.x * dx + p.vel.z * dz) * s / l > 10) this.ram(p, o, dx / l * s, dz / l * s);
   }
   // 들이받기: 부딪힌 쪽은 뒤로 튕겨 밀려나고, 들이받은 쪽은 그 자리에 멈칫한다
   ram(p, o, nx, nz) {
-    p.ram = 1.1; const v = Math.hypot(p.vel.x, p.vel.z) || 1; let x = nx + p.vel.x / v, z = nz + p.vel.z / v; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
+    p.ram = .3; p.dG = 0; const v = Math.hypot(p.vel.x, p.vel.z) || 1; let x = nx + p.vel.x / v, z = nz + p.vel.z / v; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
     const at = new THREE.Vector3(p.pos.x + nx * (p.cls.r + .3), p.pos.y + 3.3, p.pos.z + nz * (p.cls.r + .3)), mine = p.me || o.me;
     p.dT = 0; p.boosting = false; p.vel.x = -x * 5; p.vel.z = -z * 5; p.jolt = -.7; S.crash(mine ? null : at, 1); this.fx.crash(at, x, z);
     if (!o.boss) { const w = SHOVE[o.cls.id] * (o.siege ? .4 : o.gd > .65 ? .6 : 1); o.kT = o.kD = .4; o.kx = x * w; o.kz = z * w; o.dT = 0; o.boosting = false; o.chg = 0; if (o.ground && !o.siege) { o.vel.y = 4.5; o.ground = false; o.pos.y += .02; } }
@@ -164,10 +165,20 @@ export class Battle {
     let best = null, t = max;
     for (const m of this.soft()) {
       if (!m.alive || m.team === team || m === me) continue; const ox = o.x - m.pos.x, oz = o.z - m.pos.z, A = dir.x * dir.x + dir.z * dir.z; if (A < 1e-6) continue;
-      const B = ox * dir.x + oz * dir.z, r = m.cls.r * .92, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (q < 0) continue; const s = (-B - Math.sqrt(q)) / A; if (s < 0 && C > 0 || s >= t) continue; const u = Math.max(0, s), y = o.y + dir.y * u - m.pos.y; if (y < .1 || y > m.cls.h) continue; t = u; best = m;
+      const B = ox * dir.x + oz * dir.z; if (m.rig) { const w = this.hitParts(m, o, dir, t, ox * ox + oz * oz - B * B / A, B, A); if (w < t) { t = w; best = m; } }
+      const r = m.cls.r * .92, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (q < 0) continue; const s = (-B - Math.sqrt(q)) / A; if (s < 0 && C > 0 || s >= t) continue; const u = Math.max(0, s), y = o.y + dir.y * u - m.pos.y; if (y < .1 || y > m.cls.h) continue; t = u; best = m;
     }
     this.hitPart = null; const X = this.boss; if (X?.alive && X.team !== team && X !== me && X.ray(o, dir, t)) { t = X.hitT; best = X; this.hitPart = X.part; }
     this.hitT = t; return best;
+  }
+  // 가운데 원기둥 밖으로 나온 팔·방패·포탑·다리: 상자로 거른 다음 보이는 장갑 면과 견준다
+  hitParts(m, o, dir, max, side, B, A) {
+    const Z = m.mod?.size || 1; if (side > 25 * Z * Z || -B / A - 6 * Z > max || -B / A < -6 * Z) return max; let t = max;
+    for (const [k, x] of m.rig.parts()) {
+      const g = this.R.geo[m.cls.id + m.team][k]; if (!g) continue; if (!g.boundingBox) g.computeBoundingBox(); const X = g.boundingBox; hM.copy(x.matrixWorld).invert(); hO.copy(o).applyMatrix4(hM); hD.copy(dir).transformDirection(hM); // 크기가 다른 대장은 아래에서 거리를 되돌린다
+      let u = 0, v = max / Z, ok = true; for (const w of ['x', 'y', 'z']) { const p = hO[w], q = hD[w]; if (Math.abs(q) < 1e-9) { if (p < X.min[w] || p > X.max[w]) { ok = false; break; } continue; } let i = (X.min[w] - p) / q, j = (X.max[w] - p) / q; if (i > j) { const n = i; i = j; j = n; } if (i > u) u = i; if (j < v) v = j; if (u > v) { ok = false; break; } }
+      if (!ok || u * Z >= t) continue; const s = Math.max(0, u * Z - .2), h = this.dents.cast([[x, g]], hP.copy(o).addScaledVector(dir, s), dir); if (h) t = Math.min(t, s + hO.copy(o).addScaledVector(dir, s).applyMatrix4(hM).distanceTo(h.p) * Z);
+    } return t;
   }
   hurtBoss(m, amt, by, how) {
     if (!m.alive || this.over) return; if (by.bot && this.boss.team === 0) amt *= .85; const crit = how === 'hit' && this.hitPart === 'core'; if (crit) amt *= 2; if (by.siege && how === 'hit') amt *= 2; by.dealt += amt; m.hp -= amt; m.hurt = .06; if (by.me) this.on.hit?.(amt, crit, m);

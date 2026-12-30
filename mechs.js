@@ -8,14 +8,14 @@ export const CLASSES = [
     id: 'falcon', name: '글리치', type: '소형', desc: '빠른 발과 양손 기관포. 측면으로 돌아 뒤를 칩니다.', perk: { name: '가속 사격', text: '부스터를 쓴 뒤 2초 동안 연사 속도 40% 증가' }, power: .95,
     hp: 280, speed: 13, boost: 30, boostMax: 100, jet: true, r: 1.55, h: 4.7, eye: 3.95, turn: 1,
     main: { name: '30mm 양손 기관포', kind: 'gun', dmg: 9, rate: .095, mag: 60, reload: 1.9, spread: .011, range: 150 },
-    sub: { name: '유도탄 4연장', kind: 'missile', n: 4, dmg: 26, cd: 7, splash: 3.5 },
+    sub: { name: '유도탄 4연장', kind: 'missile', n: 4, dmg: 33.8, cd: 7, splash: 3.5 },
     legs: { n: 2, a: 1.25, b: 1.45, hip: 1.95, w: .85, bend: -1, stride: 1.5, foot: .28 },
   },
   {
     id: 'bear', name: '모놀리스', type: '중형', desc: '두꺼운 장갑과 대포. 정면 싸움을 버팁니다.', perk: { name: '버티기', text: '멈춰 서면 받는 피해 30% 감소' }, power: .8,
     hp: 450, speed: 9, boost: 21, boostMax: 70, jet: true, r: 1.85, h: 5.3, eye: 4.35, turn: .8,
     main: { name: '120mm 활강포', kind: 'cannon', dmg: 58, rate: .95, mag: 6, reload: 2.6, spread: .004, speed: 220, splash: 5 },
-    sub: { name: '로켓 일제사격', kind: 'rocket', n: 8, dmg: 20, cd: 10, splash: 4 },
+    sub: { name: '로켓 일제사격', kind: 'rocket', n: 8, dmg: 26, cd: 10, splash: 4 },
     legs: { n: 2, a: 1.2, b: 1.25, hip: 2.05, w: 1.2, bend: 1, stride: 1.3, foot: .35 },
   },
   {
@@ -23,7 +23,7 @@ export const CLASSES = [
     hp: 255, speed: 10.5, boost: 0, boostMax: 100, jet: true, lift: true, r: 1.8, h: 4.5, eye: 3.75, turn: .9,
     main: { name: '레일건', kind: 'rail', dmg: 125, rate: 1.35, mag: 5, reload: 2.8, spread: .02, range: 260 },
     sub: { name: '조준경', kind: 'zoom', cd: 0 },
-    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 26, cd: 10, splash: 3.5 },
+    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 33.8, cd: 10, splash: 3.5 },
     legs: { n: 4, a: 1.35, b: 1.9, hip: 1.95, w: .75, bend: 1, stride: 1.1, foot: .12 },
   },
   {
@@ -31,7 +31,7 @@ export const CLASSES = [
     hp: 540, speed: 13, boost: 32, boostMax: 102, dash: { v: 48, t: .28, cost: 34 }, jet: true, r: 1.75, h: 4.8, eye: 3.95, turn: 1,
     main: { name: '화염방사기', kind: 'flame', dmg: 234, rate: .05, mag: 120, reload: 2, spread: .012, range: 25 },
     sub: { name: '방패 모드', kind: 'shield', cd: 0 },
-    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 26, cd: 10, splash: 3.5 },
+    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 33.8, cd: 10, splash: 3.5 },
     legs: { n: 2, a: 1.2, b: 1.3, hip: 1.95, w: 1.05, bend: 1, stride: 1.4, foot: .32 },
   },
   {
@@ -39,7 +39,7 @@ export const CLASSES = [
     hp: 320, speed: 11.5, boost: 25, boostMax: 90, jet: true, r: 1.6, h: 4.7, eye: 3.9, turn: 1,
     main: { name: '레이저 포', kind: 'laser', dmg: 110, low: 14, charge: 1, splash: 3.5, rate: .35, mag: 8, reload: 2, spread: .002, range: 140 },
     sub: { name: '수리 광선', kind: 'repair', cd: 0, heal: 42, range: 26 },
-    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 26, cd: 10, splash: 3.5 },
+    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 33.8, cd: 10, splash: 3.5 },
     legs: { n: 2, a: 1.15, b: 1.3, hip: 1.9, w: .95, bend: 1, stride: 1.4, foot: .3 },
   },
   {
@@ -48,7 +48,7 @@ export const CLASSES = [
     main: { name: '20mm 기관총', kind: 'gun', dmg: 8, rate: .11, mag: 80, reload: 2.2, spread: .013, range: 130 },
     siege: { name: '시즈 기관총', kind: 'gun', dmg: 7, rate: .05, mag: 500, reload: 5, spread: .011, range: 170 },
     sub: { name: '시즈 모드', kind: 'siege', cd: 0 },
-    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 26, cd: 10, splash: 3.5 },
+    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 33.8, cd: 10, splash: 3.5 },
     legs: { n: 4, a: 1.3, b: 1.7, hip: 1.9, w: .95, bend: 1, stride: 1.05, foot: .14 },
   },
 ];
