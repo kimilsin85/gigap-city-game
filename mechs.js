@@ -27,9 +27,9 @@ export const CLASSES = [
     legs: { n: 4, a: 1.35, b: 1.9, hip: 1.95, w: .75, bend: 1, stride: 1.1, foot: .12 },
   },
   {
-    id: 'rhino', name: '번아웃', type: '강습형', desc: '보조 버튼을 한 번 누르면 양팔 방패를 모아 정면 피해를 90% 막고, 다시 누르면 풉니다. 불길을 뿜을 때는 잠깐 열립니다. 순간 부스터로 들이받고, 좌우로 피합니다.', perk: { name: '전투 회복', text: '적을 격파하면 내구도 90 회복' }, power: 1,
+    id: 'rhino', name: '번아웃', type: '강습형', desc: '보조 버튼을 한 번 누르면 양팔 방패를 모아 앞쪽 피해를 90%, 옆쪽 피해를 50% 막고, 다시 누르면 풉니다. 불길을 뿜을 때는 잠깐 열립니다. 순간 부스터로 들이받고, 좌우로 피합니다.', perk: { name: '전투 회복', text: '적을 격파하면 내구도 90 회복' }, power: 1,
     hp: 540, speed: 13, boost: 32, boostMax: 102, dash: { v: 48, t: .28, cost: 34 }, jet: true, r: 1.75, h: 4.8, eye: 3.95, turn: 1,
-    main: { name: '화염방사기', kind: 'flame', dmg: 234, rate: .05, mag: 120, reload: 2, spread: .012, range: 17 },
+    main: { name: '화염방사기', kind: 'flame', dmg: 234, rate: .05, mag: 120, reload: 2, spread: .012, range: 25 },
     sub: { name: '방패 모드', kind: 'shield', cd: 0 },
     pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 26, cd: 10, splash: 3.5 },
     legs: { n: 2, a: 1.2, b: 1.3, hip: 1.95, w: 1.05, bend: 1, stride: 1.4, foot: .32 },

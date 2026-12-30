@@ -176,7 +176,7 @@ export class Battle {
     if (!m.alive || m.safe > 0 || this.over) return; let crit = false; if (by?.pw) amt *= by.pw;
     if (by) {
       if (by.bot && !m.bot) amt *= LV[this.level].dmg; const dx = m.pos.x - by.pos.x, dz = m.pos.z - by.pos.z, l = Math.hypot(dx, dz) || 1, f = (-Math.sin(m.yaw) * dx - Math.cos(m.yaw) * dz) / l;
-      if (m.gd > .65 && f < -.45) { amt *= .1; if (at) this.fx.spark(at.x, at.y, at.z, UP, 4, 1); S.clang(m.me ? null : m.pos, .35); }
+      if (m.gd > .65 && f < .55) { amt *= f < -.45 ? .1 : .5; /* 방패: 앞 90%, 옆 50%. 뒤는 그대로 */ if (at) this.fx.spark(at.x, at.y, at.z, UP, 4, 1); S.clang(m.me ? null : m.pos, .35); }
       else if (how !== 'splash' && f > .55) { amt *= 1.5; crit = true; }
       if (crit && at && by.me) { this.fx.spark(at.x, at.y, at.z, UP, 9, 1); this.fx.add(at.x, at.y, at.z, 0, 0, 0, .16, .6, 2.6, 5, 2.2, .5, .9, 3, 1); } by.dealt += Math.min(amt, m.hp); m.last = by; m.spot = 3; if (m.ai.tgt !== by && m.bot && (!m.ai.tgt || Math.random() < .2)) { m.ai.tgt = by.boss && m.ai.tgt ? m.ai.tgt : by; m.ai.see = LV[this.level].react * .5; }
       if (by.me) this.on.hit?.(amt, crit, m); if (m.me) this.on.hurt?.(amt, by);
@@ -220,12 +220,12 @@ export class Battle {
         const wall = ray(m.eye, c, 200); this.hitMech(m.eye, c, wall, m.team, m); e.copy(m.eye).addScaledVector(c, Math.max(12, this.hitT)); d.subVectors(e, b).normalize(); this.shot('shell', b, d, M.speed, M.dmg, M.splash, m, 2.4); this.fx.muzzle(b, d, m.me ? this.firstPerson ? 1.3 : 3.8 : 2.6); this.fx.flash(b.x, b.y, b.z, 170, .14); S.play('g-boom', snd, .75, .8); S.play('g-spear', snd, .4, .5); if (m.me) m.shake = .9;
       } else { // 화염
         m.flame = .15; this.tip(m); (m.fp ||= V()).copy(b); (m.fd ||= V()).copy(c); const wall = ray(m.eye, c, M.range + 2), near = m.me && this.firstPerson ? .6 : 1; // 보이는 불길. 판정은 아래에서 따로 한다
-        for (let i = 0; i < 4; i++) { const s = rand(23, 35), q = i * .4; this.fx.fire(b.x + c.x * q, b.y + c.y * q, b.z + c.z * q, (c.x + rand(-.075, .075)) * s + m.vel.x * .7, (c.y + rand(-.06, .07)) * s, (c.z + rand(-.075, .075)) * s + m.vel.z * .7, rand(.55, .95), rand(.3, .45) * near, rand(1.9, 3.2), rand(.72, 1.08), i ? .88 : .65, 0, rand(.9, 1.5), -8); }
-        if (Math.random() < .55) this.fx.add(b.x + c.x * 2, b.y, b.z + c.z * 2, (c.x + rand(-.14, .14)) * 26, c.y * 26 + rand(1, 5), (c.z + rand(-.14, .14)) * 26, rand(.5, 1.1), .09, .03, 6, 2.6, .6, 1, 1, 1, 1.4, -2);
-        if (Math.random() < .4) { const q = rand(9, 14); this.fx.add(b.x + c.x * q, b.y + c.y * q + 1, b.z + c.z * q, c.x * 6, rand(3, 5), c.z * 6, rand(1.2, 1.9), 1, 3.4, .07, .06, .06, .34, 0, 0, 1); }
+        for (let i = 0; i < 4; i++) { const s = rand(34, 51), q = i * .6; this.fx.fire(b.x + c.x * q, b.y + c.y * q, b.z + c.z * q, (c.x + rand(-.075, .075)) * s + m.vel.x * .7, (c.y + rand(-.06, .07)) * s, (c.z + rand(-.075, .075)) * s + m.vel.z * .7, rand(.55, .95), rand(.3, .45) * near, rand(1.9, 3.2), rand(.72, 1.08), i ? .88 : .65, 0, rand(.9, 1.5), -8); }
+        if (Math.random() < .55) this.fx.add(b.x + c.x * 2, b.y, b.z + c.z * 2, (c.x + rand(-.14, .14)) * 38, c.y * 38 + rand(1, 5), (c.z + rand(-.14, .14)) * 38, rand(.5, 1.1), .09, .03, 6, 2.6, .6, 1, 1, 1, 1.4, -2);
+        if (Math.random() < .4) { const q = rand(12, 21); this.fx.add(b.x + c.x * q, b.y + c.y * q + 1, b.z + c.z * q, c.x * 6, rand(3, 5), c.z * 6, rand(1.2, 1.9), 1, 3.4, .07, .06, .06, .34, 0, 0, 1); }
         if (wall < M.range + 1.5) { e.copy(m.eye).addScaledVector(c, wall); ray(m.eye, c, M.range + 2); e.addScaledVector(hitN, .25); const n = hitN; for (let i = 0; i < 2; i++) this.fx.fire(e.x, e.y, e.z, rand(-8, 8) * (1 - Math.abs(n.x)) + n.x * 3, rand(0, 8) * (1 - n.y * .7), rand(-8, 8) * (1 - Math.abs(n.z)) + n.z * 3, rand(.35, .6), .6, rand(1.3, 2.1), 1, .85, 0, 2.6, -5); if (n.y > .5) { if (Math.random() < .35) { a.copy(e).setY(e.y - .2); this.fx.burn(a, rand(1.4, 2.6)); } } if (Math.random() < .1) this.fx.mark(e.x, e.y, e.z, n, rand(1.6, 2.8)); }
         this.fx.flash(b.x + c.x * 6, b.y + 1, b.z + c.z * 6, rand(90, 170), .14, '#ff8a3a');
-        if (this.boss?.alive && this.boss.team !== m.team) { e.copy(m.eye).addScaledVector(c, 9); if (this.boss.dist(e) < 5.5) { this.hitPart = null; this.hurt(this.boss, M.dmg * M.rate, m, e, 'flame'); } }
+        if (this.boss?.alive && this.boss.team !== m.team) { for (const q of [9, 15, 20]) { e.copy(m.eye).addScaledVector(c, q); if (this.boss.dist(e) < 5.5) { this.hitPart = null; this.hurt(this.boss, M.dmg * M.rate, m, e, 'flame'); break; } } }
         for (const t of this.soft()) if (t.alive && t.team !== m.team) { this.center(t, a); d.subVectors(a, m.eye); const l = d.length(); if (l < M.range + t.cls.r && (l < 3 || d.dot(c) / l > 1 - .05 - .6 / l) && sees(m.eye, a)) { t.lit = 1.1; this.hurt(t, M.dmg * M.rate, m, a, 'flame'); } }
       }
     }
