@@ -100,7 +100,7 @@ function grab() { if (isTouch) return; try { const p = $('gl').requestPointerLoc
 function release() { if (document.pointerLockElement) document.exitPointerLock(); for (const k in K) K[k] = 0; mouse.l = mouse.r = 0; }
 document.addEventListener('pointerlockchange', () => { locked = !!document.pointerLockElement; if (locked) { noLock = false; okLock = true; } else if (state === 'play' && !bench) pause(); });
 document.addEventListener('pointerlockerror', () => { lockFail(); if (noLock && state === 'play') tip('마우스를 가둘 수 없는 화면입니다. 화살표 키로도 돌아볼 수 있습니다', 5); });
-function look(dx, dy) { const m = B?.me; if (state !== 'play' || !m?.alive || m.bot) return; const s = .0021 * +$('oS').value * (1 - zoomK * .74); m.yaw -= dx * s; m.pitch = clamp(m.pitch - dy * s, -.95, .95); }
+function look(dx, dy) { const m = B?.me; if (state !== 'play' || !m?.alive || m.bot) return; const s = .0021 * +$('oS').value * (1 - zoomK * .74); m.yaw -= dx * s; const p = m.pitch; m.pitch = clamp(p - dy * s, -.95, .95); if (m.rc > 0 && m.pitch < p) m.rc = Math.max(0, m.rc - p + m.pitch); /* 직접 눌러 잡은 반동은 다시 내려가지 않는다 */ }
 addEventListener('mousemove', e => { if (locked || noLock) look(clamp(e.movementX, -300, 300), clamp(e.movementY, -300, 300)); });
 $('gl').addEventListener('mousedown', e => { if (isTouch) return; if (state === 'play' && !locked && !noLock && !bench) return grab(); e.button === 2 ? mouse.r = 1 : e.button === 0 && (mouse.l = 1); });
 addEventListener('mouseup', e => { e.button === 2 ? mouse.r = 0 : mouse.l = 0; }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { for (const k in K) K[k] = 0; mouse.l = mouse.r = 0; });

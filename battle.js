@@ -46,7 +46,7 @@ export class Battle {
     m.dr = m.dn = m.last = m.dents = null; let cl = CLASSES[m.next]; const Z = m.mod?.size || 1; if (m.mod) cl = { ...cl, hp: Math.round(cl.hp * m.mod.hp), r: cl.r * Z, h: cl.h * Z, eye: cl.eye * Z, name: m.mod.name || cl.name }; m.cls = cl; const s = m.team ? 1 : -1, n = m.slot; m.rig = new Rig(cl); m.rig.root.scale.setScalar(Z);
     m.pos.set(s * (73 + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
     if (this.range) this.range.spawn(m); else if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
-    Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
+    Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, rc: 0, rq: 0, rn: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
     m.ai.path = null; m.ai.tgt = null;
   }
   // 보스 모드 출격: 호위는 보스 뒤, 공격은 앞쪽 거리나 옥상
@@ -209,8 +209,13 @@ export class Battle {
     this.fx.mark(m.pos.x, m.pos.y + .01, m.pos.z, UP, 9); if (m.chief) { m.mark = m.spot = 0; this.fx.boom(a.x, a.y + 2, a.z, 2.4); } this.wave?.died(m); this.range?.died(m); this.on.kill?.(m, by);
   }
 
+  // 기관총 반동: 5발까지는 그대로, 더 쏘면 조준이 조금씩 올라간다(최대 약 2.9도). 손을 떼면 올라간 만큼만 돌아온다
+  recoil(m, on, dt) {
+    if (m.rq > 0) { const q = m.rq * Math.min(1, dt * 22), top = m.siege ? .008 : .05, u = Math.min(q, Math.max(0, top - (m.rc || 0)), .95 - m.pitch); m.rq -= q; if (u > 0) { m.pitch += u; m.rc = (m.rc || 0) + u; } }
+    if (on) return; m.rq = 0; m.rn = Math.max(0, (m.rn || 0) - dt * 25); if (m.rc > 0) { const u = Math.min(m.rc, m.rc * dt * 11 + dt * .02); m.rc -= u; if (!m.bot) m.pitch -= u; }
+  }
   weapons(m, dt) {
-    const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; if (m.mgT > 0 && ((m.mgT += dt) > .3 || !k.fire || m.reT > 0 || m.ammo <= 0) && m.mgT > .04) { S.tail(m.mgN, m.me ? null : m.pos, m.me ? m.mgN === 'mc-end' ? .7 : 1 : .6, m.mgT); m.mgT = 0; } /* 연사가 멈추면 총성이 멀리 울린다 */ m.podO -= dt; m.flame = Math.max(0, m.flame - dt);
+    const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; if (m.mgT > 0 && ((m.mgT += dt) > .3 || !k.fire || m.reT > 0 || m.ammo <= 0) && m.mgT > .04) { S.tail(m.mgN, m.me ? null : m.pos, m.me ? m.mgN === 'mc-end' ? .7 : 1 : .6, m.mgT); m.mgT = 0; } /* 연사가 멈추면 총성이 멀리 울린다 */ m.podO -= dt; m.flame = Math.max(0, m.flame - dt); this.recoil(m, k.fire && m.reT <= 0 && m.ammo > 0, dt);
     if (m.reT > 0) { m.reT -= dt; if (m.reT <= 0) { m.ammo = M.mag;  } } else if (m.ammo <= 0 || (k.reload && m.ammo < M.mag)) { m.reT = M.reload;  }
     if (L.sub.kind === 'shield') { if (m.bot) m.shield = !!k.sub; else { if (k.sub && !m.subW0) { m.shield = !m.shield; if (m.me && !m.shield) S.servo(.16, -1); } m.subW0 = k.sub; } // 사람은 한 번 눌러 켜고 다시 눌러 끈다
       const w = m.gd, sh = m.shield && !(k.fire && m.reT <= 0 && m.ammo > 0) && m.flame <= 0 && m.podO <= 0; m.gd = clamp(w + (sh ? dt : -dt) / .18, 0, 1); if (m.me && w <= .65 && m.gd > .65) S.clang(null, .3); } // 방패: 다 모였을 때만 막고, 쏘면 열린다
@@ -220,7 +225,7 @@ export class Battle {
       m.fireT = M.rate / (L.id === 'falcon' && m.haste > 0 ? 1.4 : 1) + Math.min(0, m.fireT > -dt ? m.fireT : 0); m.ammo--; m.spot = Math.max(m.spot, 1.5); m.rig.kick = Math.min(1, m.rig.kick + (M.kind === 'gun' ? .35 : M.kind === 'flame' ? .05 : 1));
       m.alt = (m.siege || L.id === 'falcon') && !m.alt; // 시즈 모드는 양팔을 번갈아, 글리치는 양팔로 함께 쏜다
       this.muzzle(m, b); const sp = m.zoom ? .0006 : M.spread * (m.bot ? 1.6 : 1) * (m.ground ? 1 : 1.6), snd = m.me ? null : m.pos;
-      const ay = Math.atan2(-m.dir.x, -m.dir.z), ap = Math.asin(clamp(m.dir.y, -1, 1)); this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); if (m.me) this.on.fire?.(m, M.kind);
+      const ay = Math.atan2(-m.dir.x, -m.dir.z), ap = Math.asin(clamp(m.dir.y, -1, 1)); this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); if (m.me) this.on.fire?.(m, M.kind); if (M.kind === 'gun' && (m.rn = (m.rn || 0) + 1) > 5) m.rq = (m.rq || 0) + (m.siege ? .0003 : .0022);
       // 글리치는 두 팔이 저마다 한 발씩 쏜다. 한쪽만 맞을 수도 있다
       if (M.kind === 'gun' || M.kind === 'rail') for (let arm = 0; arm < (L.id === 'falcon' ? 2 : 1); arm++) {
         if (arm) { m.alt = !m.alt; this.muzzle(m, b); m.alt = !m.alt; this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); }
