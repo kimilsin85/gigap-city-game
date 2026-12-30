@@ -8,7 +8,7 @@ const rand = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.ma
 // 용수철: push로 때리면 튀었다가 제자리로 돌아온다
 class Spring { constructor(k, z = .8) { this.x = this.v = 0; this.k = k; this.c = 2 * Math.sqrt(k) * z; } push(v) { this.v += v; } step(h) { this.v += (-this.k * this.x - this.c * this.v) * h; this.x += this.v * h; } }
 const KICK = { // 총마다: 화면 들림, 좌우, 기울기, 총 밀림, 총 들림, 불꽃 크기, 화면 뒤로 밀림
-  gun: [.2, .14, .16, 1.6, 2.4, 1, 0], siege: [.1, .13, .2, 1.4, 1.5, 1.25, 0], cannon: [2.3, .5, 1.1, 8.5, 9, 1.6, 9], rail: [2.7, .4, .8, 9, 7, 1.55, 7], laser: [1.9, .35, .7, 7.5, 6, 1.5, 6], flame: [.025, .06, .05, .12, .1, 0, 0], rocket: [.35, .3, .7, 0, 0, 0, 1.6], missile: [.25, .25, .5, 0, 0, 0, 1.2],
+  gun: [.2, .14, .16, 1.6, 2.4, .68, 0], siege: [.1, .13, .2, 1.4, 1.5, .85, 0], cannon: [2.3, .5, 1.1, 8.5, 9, 1.6, 9], rail: [2.7, .4, .8, 9, 7, 1.55, 7], laser: [1.9, .35, .7, 7.5, 6, 1.5, 6], flame: [.025, .06, .05, .12, .1, 0, 0], rocket: [.35, .3, .7, 0, 0, 0, 1.6], missile: [.25, .25, .5, 0, 0, 0, 1.2],
 };
 const HEAVY = { falcon: .65, bear: 1.45, heron: .7, rhino: 1, otter: .85, turtle: 1.4 };
 const RELOAD = { gun: [.16, .5, .82], cannon: [.2, .56, .84], rail: [.18, .55, .86], laser: [.18, .54, .84], flame: [.16, .52, .84] }; // 빼기, 끼우기, 마무리 시점
