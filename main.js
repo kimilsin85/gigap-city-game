@@ -25,8 +25,18 @@ const sun = new THREE.DirectionalLight('#ffe6b8', 3.9); sun.position.copy(SUN).m
 const vm = new THREE.Scene(), vcam = new THREE.PerspectiveCamera(60, 1, .05, 20), vsun = new THREE.DirectionalLight('#ffe2bf', 2.8); vm.add(vsun, new THREE.HemisphereLight('#a9bfd8', '#7a5c49', .9)); vm.environmentIntensity = .8;
 
 /* ---------- 화질 ---------- */
-const Q = { mode: store.get('q', 'auto'), scale: 1, dyn: true, bad: 0 };
-function quality(m) { Q.mode = m; store.set('q', m); Q.scale = m === 'low' ? .6 : m === 'mid' ? .85 : 1; Q.dyn = m === 'high' || (m === 'auto' && !isTouch); shadowMode(); resize(); }
+// 자동 화질: 끊기면 한 단계씩 낮추고, 여유가 이어지면 되돌린다. 올렸다가 바로 끊기면 다음에는 더 오래 기다린다
+// 단계마다 [해상도, 움직이는 그림자를 몇 장마다 새로 그릴지(0은 끔)]
+const LAD = isTouch ? [[1, 0], [.85, 0], [.7, 0], [.6, 0]] : [[1, 1], [.88, 2], [.76, 3], [.68, 0], [.6, 0]];
+const Q = { mode: store.get('q', 'auto'), scale: 1, dyn: true, sh: 1, lv: 0, t: 0, n: 0, bad: 0, good: 0, need: 12, up: 0, f0: 0, hold: 0 };
+function autoLv(k) { Q.lv = k; const dyn = Q.dyn; Q.scale = LAD[k][0]; Q.sh = LAD[k][1]; Q.dyn = Q.sh > 0; if (dyn !== Q.dyn) shadowMode(); else gl.shadowMap.autoUpdate = Q.sh === 1; resize(); }
+function autoQ(ms) { // 0.5초마다 평균을 본다. 그림을 그리기 전에 불러야 화면이 깜박이지 않는다
+  if (ms > 250) { Q.t = Q.n = 0; return; } Q.t += ms; Q.n++; if (Q.t < 500) return; const a = Q.t / Q.n, s = Q.t / 1000; Q.t = Q.n = 0; Q.up += s; if (Q.hold > 0) { Q.hold -= s; return; }
+  Q.bad = a > 20 ? Q.bad + 1 : 0; Q.good = a < 17.6 ? Q.good + s : 0;
+  if (Q.bad >= 2) { Q.bad = Q.good = 0; if (Q.lv === 0) Q.f0 = a; if (Q.lv < LAD.length - 1) { if (Q.up < 10 && Q.last > 0) Q.need = Math.min(120, Q.need * 2); Q.last = -1; Q.up = 0; autoLv(Q.lv + 1); } else if (Q.f0 && a > Q.f0 * .93) { Q.hold = 180; Q.f0 = 0; autoLv(0); } } // 끝까지 낮춰도 그대로면 화질 탓이 아니므로 되돌린다
+  else if (Q.good >= Q.need && Q.lv > 0) { Q.good = 0; Q.up = 0; Q.last = 1; autoLv(Q.lv - 1); }
+}
+function quality(m) { Q.mode = m; store.set('q', m); Q.scale = m === 'low' ? .6 : m === 'mid' ? .85 : 1; Q.dyn = m === 'high' || (m === 'auto' && !isTouch); Q.sh = Q.dyn ? 1 : 0; Q.lv = Q.t = Q.n = Q.bad = Q.good = Q.hold = 0; Q.need = 12; shadowMode(); resize(); }
 function shadowMode() { R?.shadows(Q.dyn); gl.shadowMap.autoUpdate = Q.dyn; gl.shadowMap.needsUpdate = true; }
 function resize() { const w = innerWidth, h = innerHeight; const px = clamp(devicePixelRatio || 1, 1, 2); gl.setPixelRatio(Math.min(px, Math.sqrt(5.2e6 / (w * h))) * Q.scale); gl.setSize(w, h, false); cam.aspect = vcam.aspect = w / h; cam.updateProjectionMatrix(); vcam.updateProjectionMatrix(); frameFit(); }
 addEventListener('resize', resize);
@@ -58,7 +68,7 @@ async function load() {
   await Promise.all([...names.map(k => tl.loadAsync(`./tex/${k}.webp`).then(t => { tex[k] = t; $('bGo').textContent = `불러오는 중 ${Math.round(++n / names.length * 100)}%`; })), document.fonts?.load('40px "Black Han Sans"', '7가').catch(() => 0)]);
   T0 = tex; let first = mapOf(mode); try { await needs(first); } catch { first = CAN[mode][0]; } setMap(first);
   for (const k of ['hull', 'hull_n', 'hull_r']) tex[k].anisotropy = gl.capabilities.getMaxAnisotropy(); tex.hull.colorSpace = THREE.SRGBColorSpace;
-  const mat = hullMat = new THREE.MeshStandardMaterial({ map: tex.hull, normalMap: tex.hull_n, roughnessMap: tex.hull_r, metalnessMap: tex.hull_r, vertexColors: true, roughness: 1, metalness: .8 }); R = new MechRenderer(scene, mat); fx = new FX(scene); fx.gm = MAP === 'mars' ? .42 : 1; B = new Battle(scene, fx, R, mat); B.firstPerson = true;
+  const mat = hullMat = new THREE.MeshStandardMaterial({ map: tex.hull, normalMap: tex.hull_n, roughnessMap: tex.hull_r, metalnessMap: tex.hull_r, vertexColors: true, roughness: 1, metalness: .8 }); R = new MechRenderer(scene, mat); fx = new FX(scene); fx.cam = cam; fx.wall = ray; fx.gm = MAP === 'mars' ? .42 : 1; B = new Battle(scene, fx, R, mat); B.firstPerson = true;
   // 조종석 틀
   const pil = s => { const b = new Builder(.6), d = col('#2a2c30'), g = col('#4a4640'); b.box(.1, 1.9, .16, d, { rz: s * .2, x: s * .02, c: .02 }).box(.035, 1.9, .05, g, { rz: s * .2, x: -s * .055, z: .02, c: .01 }).box(.3, .34, .2, d, { x: s * .14, y: -.62, c: .04 }).box(.36, .1, .2, d, { x: s * .02, y: .72, rz: -s * .3, c: .02 }); for (let i = 0; i < 3; i++) b.box(.035, .035, .02, col(['#ffcf4a', '#7dffc0', '#ff6a4d'][i], 1.4), { x: s * (.05 + i * .06), y: -.56, z: .1, c: 0 }); return new THREE.Mesh(b.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: .3 })); };
   pilL.add(pil(-1)); pilR.add(pil(1)); armR.material = armL.material = vsR.material = vsL.material = mat; vsT.material = mat; vsT.geometry = R.geo.otter0.tool; vsR.geometry = R.geo.rhino0.shR; vsL.geometry = R.geo.rhino0.shL; setView(tp); feel = new Feel(vm, scene, armR, armL, cockpit, mat, { arcs: $('arcs'), cracks: $('cracks'), white: $('white'), hitm: $('hitm'), ring: $('ring') }); feel.touch = isTouch; feel.flash.visible = true; feel.brass.count = feel.spark.count = 1; for (const k in feel.mags) feel.mags[k].visible = true;
@@ -259,7 +269,7 @@ function camera(dt) {
 /* ---------- 메뉴 화면 ---------- */
 $('bSet').onclick = () => { S.ui(); $('set').hidden = false; }; $('bX').onclick = () => { $('set').hidden = true; }; $('set').onclick = e => { if (e.target === $('set')) $('set').hidden = true; };
 /* ---------- 반복 ---------- */
-let stW = 0; const fr = new THREE.Frustum(), M4 = new THREE.Matrix4(); let last = performance.now(), fN = 0, fT = 0, fW = 0;
+let stW = 0; const fr = new THREE.Frustum(), M4 = new THREE.Matrix4(); let last = performance.now(), fN = 0, fT = 0, fW = 0, shN = 0;
 function step(dt) {
   if (state === 'play' && feel) dt = feel.time(dt);
   if (state === 'menu') { showT += dt; const n = innerWidth < 701, d = n ? 13 : 11.2, a = 2.5 + Math.sin(showT * .25) * .35, q = show.m; cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(q.pos.x - Math.sin(a) * d, 2.2, q.pos.z - Math.cos(a) * d); cam.lookAt(q.pos.x, n ? 1.2 : 1.55, q.pos.z); if (!n) cam.rotateY(-.03); q.gd = clamp((q.gd || 0) + (showT % 6 > 3.4 ? dt : -dt) / .3, 0, 1); show.update(q, dt); }
@@ -278,9 +288,9 @@ function draw() {
   gl.info.reset(); gl.clear(); gl.render(scene, cam); if (snapT === .001) snapNow(); if (fp && !tp && zoomK < .5) { gl.clearDepth(); gl.render(vm, vcam); }
 }
 function loop(t) {
-  requestAnimationFrame(loop); const ms = t - last; last = t; if (state === 'load' || document.hidden) return; const dt = clamp(ms / 1000, .001, .25); step(dt); draw(); if (ms > 400) return;
+  requestAnimationFrame(loop); const ms = t - last; last = t; if (state === 'load' || document.hidden) return; const dt = clamp(ms / 1000, .001, .25); if (Q.mode === 'auto' && state === 'play' && !bench) autoQ(ms); if (Q.sh > 1 && ++shN % Q.sh === 0) gl.shadowMap.needsUpdate = true; step(dt); draw(); if (ms > 400) return;
   fN++; fT += ms; fW = Math.max(fW, ms);
-  if (fT > 1000) { const f = Math.round(1000 / (fT / fN)); set('fps', `${f} FPS, 최장 ${Math.round(fW)}ms`); if (Q.mode === 'auto' && state === 'play') { Q.bad = f < 50 ? Q.bad + 1 : 0; if (Q.bad >= 2) { Q.bad = 0; if (Q.dyn) { Q.dyn = false; shadowMode(); } else if (Q.scale > .6) { Q.scale = Math.max(.6, Q.scale - .13); resize(); } } } fN = fT = fW = 0; }
+  if (fT > 1000) { const f = Math.round(1000 / (fT / fN)); set('fps', `${f} FPS, 최장 ${Math.round(fW)}ms${Q.mode === 'auto' && Q.lv ? `, 화질 ${Math.round(Q.scale * 100)}%` : ''}`); fN = fT = fW = 0; }
   if (bench && state === 'play') { bench.t += dt; if (bench.t > 0) bench.f.push(ms); if (bench.t > 25) benchEnd(); }
 }
 function benchEnd() {
@@ -290,4 +300,4 @@ function benchEnd() {
   card(`<h2>렉 측정 결과</h2><p></p><div class="nums"><div><b>${avg.toFixed(0)}</b><span>평균 FPS</span></div><div><b>${low.toFixed(0)}</b><span>가장 느린 1% 구간 FPS</span></div><div><b>${f[0].toFixed(0)}ms</b><span>가장 길게 멈춘 순간</span></div></div><p id="cT" style="user-select:text"></p><div class="row"><button class="pri" id="cC">결과 복사</button><button id="cM">메뉴로</button></div>`); $('card').querySelector('p').textContent = v; $('cT').textContent = txt; $('cM').onclick = toMenu; $('cC').onclick = () => navigator.clipboard.writeText(txt).then(() => { $('cC').textContent = '복사했습니다'; }).catch(() => { $('cC').textContent = '위 글을 직접 복사해 주세요'; });
 }
 load().then(() => { if (!window.__manual) requestAnimationFrame(loop); }).catch(e => { console.error(e); fail('게임 파일을 불러오지 못했습니다. 새로고침해 주세요. (' + e.message + ')'); });
-window.__g = { grade, GR, get rec() { return rec; }, get storm() { return storm; }, sun, scene, gotKill, finish, get feel() { return feel; }, get hull() { return hullMat; }, step, draw, K, mouse, gl, cam, get B() { return B; }, get fx() { return fx; }, get state() { return state; }, setMode, setMap, begin, setPick, goMap, get forest() { return forest; }, set tp(v) { setView(v); }, Q, quality, benchFrames: () => bench, benchEnd };
+window.__g = { grade, GR, get rec() { return rec; }, get storm() { return storm; }, sun, scene, gotKill, finish, get feel() { return feel; }, get hull() { return hullMat; }, step, draw, K, mouse, gl, cam, get B() { return B; }, get fx() { return fx; }, get state() { return state; }, setMode, setMap, begin, setPick, goMap, get forest() { return forest; }, set tp(v) { setView(v); }, Q, quality, autoQ, benchFrames: () => bench, benchEnd };

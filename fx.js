@@ -5,6 +5,10 @@ import * as THREE from 'three';
 const AMBER = [new THREE.Color(1, .86, .4), new THREE.Color(1, .5, .05)];
 export const BULLET = { me: AMBER, ally: AMBER, foe: AMBER };
 export const bulletOf = (by, B) => by === B.me ? BULLET.me : by.team === 0 ? BULLET.ally : BULLET.foe;
+// 총구 불꽃 무늬. 조종석 시점(feel.js)도 같은 것을 쓴다. w -1~1 자리, n 잡음, sd 갈래, tm 지난 시간, ht 뜨거움, al 진하기 → o 색, k 진하기
+export const JAG = `float r=length(w),g=atan(w.y,w.x),e=sd*6.283,n1=texture2D(n,w*.35+sd*vec2(3.1,7.7)).r,n2=texture2D(n,w*1.1+sd*vec2(5.3,1.9)).r;
+        float j=.34+.5*pow(abs(cos(g*1.5+e)),7.)*(.55+n2)+.42*pow(abs(cos(g*2.-e*2.3)),9.)*(.4+n1),s=1.-r/j+(n1-.5)*.9+(n2-.5)*.5-tm*.3,h=clamp(s*.8+exp(-r*r*16.)*.75,0.,1.)*ht,k=smoothstep(0.,.35,s)*smoothstep(1.,.75,r)*al;if(k<.01)discard;
+        vec3 o=mix(vec3(1.1,.13,.01),vec3(3.2,.85,.07),smoothstep(.08,.35,h));o=mix(o,vec3(5.5,2.7,.5),smoothstep(.35,.65,h));o=mix(o,vec3(9.,7.,4.),smoothstep(.65,1.,h));`;
 const MEND = [new THREE.Color(.08, 1.3, .42), new THREE.Color(.3, 2, .8)];
 const MAX = 2600, TR = 160, DEC = 260, ST = 720, JET = 700;
 export class FX {
@@ -17,10 +21,20 @@ export class FX {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { t: { value: atlas() }, n: { value: noise() } },
       vertexShader: `attribute vec3 iP;attribute vec4 iD,iC;varying vec2 u,w;varying vec4 c;varying float a,fi;
-      void main(){vec4 q=modelViewMatrix*vec4(iP,1.);fi=iD.z>3.5?iD.z-3.:0.;w=position.xy;float ro=fi>1.5?sin(iD.y)*.22:iD.y,s=sin(ro),k=cos(ro);vec2 p=position.xy;if(fi>1.5)p=vec2(p.x*.62,p.y*1.15+.75);q.xy+=vec2(p.x*k-p.y*s,p.x*s+p.y*k)*iD.x;
+      void main(){vec4 q=modelViewMatrix*vec4(iP,1.);fi=iD.z>3.5?iD.z-3.:0.;w=position.xy;if(fi>3.5){float L=length(q.xyz),z=iD.w>1.5?.12:max(.2,1.-iD.x*.8/L);q.xyz*=z;q.w=1.;float R=iD.x*z;w=position.xy;q.xy+=w*R;c=iC;a=1.;u=vec2(0.);gl_Position=projectionMatrix*q;return;}
+      bool up=fi>1.5&&fi<2.5;float ro=up?sin(iD.y)*.22:iD.y,s=sin(ro),k=cos(ro);vec2 p=position.xy;if(up)p=vec2(p.x*.62,p.y*1.15+.75);q.xy+=vec2(p.x*k-p.y*s,p.x*s+p.y*k)*iD.x;
       float f=iD.z;u=(position.xy*.49+.5+vec2(mod(f,2.),floor(f/2.)))*.5;c=iC;a=iD.w;c.a*=smoothstep(.6,2.2,-q.z);gl_Position=projectionMatrix*q;}`,
       fragmentShader: `uniform sampler2D t,n;varying vec2 u,w;varying vec4 c;varying float a,fi;
       void main(){
+      if(fi>3.5){float r=length(w),k=(exp(-r*r*5.)*.6+exp(-r*r*40.)*.4)*smoothstep(1.,.7,r)*c.a;if(k<.003)discard;gl_FragColor=vec4(c.rgb,1.); // 번진 빛: 카메라 쪽으로 당겨 놓아 바닥이나 벽에 잘린 선이 생기지 않는다
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor=vec4(gl_FragColor.rgb*k,0.);return;}
+      if(fi>2.5){ // 총구 불꽃: 한 발마다 갈래가 다르게 찢어지고, 가운데만 희게 뜨겁다
+        float sd=c.g,tm=c.r,ht=c.b,al=c.a;${JAG}gl_FragColor=vec4(o,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor=vec4(gl_FragColor.rgb*k,k*.75);return;}
       if(fi>.5){ // 불길: 흐르는 무늬로 가장자리를 뜯어내고, 뜨거운 곳은 노랗게 식은 곳은 붉게, 끝에는 그을음으로 바꾼다
         float g=c.r,x=w.x,y=w.y;vec2 q=w*.2+vec2(c.g,c.g*3.7);float n1=texture2D(n,q+vec2(0.,-g*(fi>1.5?.55:.22))).r,n2=texture2D(n,q*2.6+vec2(g*.2,-g*(fi>1.5?1.3:.5))).r,s;
         if(fi>1.5){x+=(n1-.5)*(y+1.)*.9;s=1.-length(vec2(x*(1.05+.65*(y+.6)),(y+.35)*(y>-.35?.78:1.6)));}else s=1.-length(w);
@@ -84,7 +98,7 @@ export class FX {
       const L = this.life[i] -= dt; if (L <= 0) { this.kill(i); continue; }
       const gr = this.grav[i] * (this.gm || 1), t = 1 - L / this.max[i], k = Math.exp(-this.drag[i] * dt), a = i * 3; v[a] *= k; v[a + 1] = v[a + 1] * k - gr * dt; v[a + 2] *= k;
       p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt; if (this.grav[i] && p[a + 1] < .05) { p[a + 1] = .05; v[a + 1] *= -.4; }
-      d[i * 4] = this.s0[i] + (this.s1[i] - this.s0[i]) * (1 - (1 - t) * (1 - t)); if (d[i * 4 + 2] > 3) { c[i * 4] = t; if (d[i * 4 + 2] < 5) d[i * 4 + 1] += this.spin[i] * dt; c[i * 4 + 3] = this.al[i] * Math.min(1, t * 12) * Math.min(1, (1 - t) * 3.5); continue; } d[i * 4 + 1] += this.spin[i] * dt; c[i * 4 + 3] = this.al[i] * (d[i * 4 + 3] ? 1 - t : Math.min(1, t * 8) * (1 - t));
+      d[i * 4] = this.s0[i] + (this.s1[i] - this.s0[i]) * (1 - (1 - t) * (1 - t)); if (d[i * 4 + 2] > 3 && d[i * 4 + 2] < 7) { c[i * 4] = t; if (d[i * 4 + 2] < 5) d[i * 4 + 1] += this.spin[i] * dt; c[i * 4 + 3] = this.al[i] * Math.min(1, t * 12) * Math.min(1, (1 - t) * 3.5); continue; } d[i * 4 + 1] += this.spin[i] * dt; c[i * 4 + 3] = this.al[i] * (d[i * 4 + 3] ? 1 - t : Math.min(1, t * 8) * (1 - t));
     }
     this.g.instanceCount = this.n; for (const [a, k] of [[this.aP, 3], [this.aD, 4], [this.aC, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * k); a.needsUpdate = true; }
     this.lnl = this.lnl.filter(t => (t.t += dt) < t.l); this.ln.forEach((m, i) => { this.lnl.forEach((t, j) => { const w = t.w * [.8, 2, 4][i] * Math.pow(1 - t.t / t.l, .7); this._q.setFromUnitVectors(this._a.set(0, 0, -1), t.d); this._m.compose(t.o, this._q, this._b.set(w, w, t.len)); m.setMatrixAt(j, this._m); }); m.count = this.lnl.length; if (m.count) m.instanceMatrix.needsUpdate = true; });
@@ -139,16 +153,22 @@ export class FX {
     this.add(x, y, z, 0, 0, 0, .07, metal ? .6 : .4, .15, 3.2, 1.5, .5, .9, 2, 1);
     if (!metal) this.add(x + n.x * .3, y + n.y * .3, z + n.z * .3, n.x * 2 + R(), n.y * 2 + .6, n.z * 2 + R(), .7, .3, 1.2, .5, .43, .37, .5, 0, 0, 2);
   }
-  muzzle(p, d, s) { // 불꽃은 한 발마다 크기가 다르고, 앞으로 갈수록 작고 붉다. 연발총은 가끔 옅은 연기를 남긴다
-    const z = s * (.65 + Math.random() * .55); this.add(p.x, p.y, p.z, 0, 0, 0, .045, z, z * .6, 3, 1.25, .3, .95, 2, 1); this.add(p.x, p.y, p.z, 0, 0, 0, .035, z * .42, z * .2, 4.5, 3, 1.5, 1, 1, 1);
-    for (let i = 1; i < 4; i++) this.add(p.x + d.x * z * .38 * i, p.y + d.y * z * .38 * i, p.z + d.z * z * .38 * i, d.x * 6, d.y * 6, d.z * 6, .03 + Math.random() * .03, z * (.5 - i * .1), z * .16, 3.2 - i * .4, 1.3 - i * .25, .28, .9, 1, 1);
+  halo(x, y, z, s, l, al, r = 1.5, g = .62, b = .16, add = 1) { this.add(x, y, z, 0, 0, 0, l, s, s * .8, r, g, b, al, 7, add); }
+  seen(x, y, z) { const c = this.cam; if (!c) return true; const d = this._b.set(x, y, z).sub(c.position), l = d.length(); return this.wall(c.position, d.divideScalar(l || 1), l) > l - 3; } // 큰 번진 빛은 벽 뒤에서 새어 나오지 않게 한다
+  jag(x, y, z, d, v, l, a, b, h = 1) { this.add(x, y, z, d.x * v, d.y * v, d.z * v, l, a, b, 0, Math.random(), h, 1, 6, 0, 1); }
+  muzzle(p, d, s) { // 불꽃은 한 발마다 크기와 갈래가 다르고, 앞으로 갈수록 작고 붉다. 연발총은 가끔 옅은 연기를 남긴다
+    const z = s * (.7 + Math.random() * .6); this.jag(p.x, p.y, p.z, d, 2, .05, z * .95, z * .7, 1); this.halo(p.x + d.x * z * .4, p.y + d.y * z * .4, p.z + d.z * z * .4, z * 3.4, .06, .42);
+    for (let i = 1; i < 4; i++) this.fire(p.x + d.x * z * .4 * i, p.y + d.y * z * .4 * i, p.z + d.z * z * .4 * i, d.x * 8, d.y * 8, d.z * 8, .05 + Math.random() * .035, z * (.62 - i * .12), z * .24, 1.15 - i * .12, 1, 0, 1, 0);
+    if (Math.random() < .4) this.ember(p.x, p.y, p.z, d.x * 22 + R() * 5, d.y * 22 + R() * 4, d.z * 22 + R() * 5, .12 + Math.random() * .12, .03);
     if (s <= 1 && Math.random() < .3) this.add(p.x, p.y, p.z, d.x * 5 + R(), d.y * 5 + .8, d.z * 5 + R(), .5, .18, .8, .5, .47, .43, .22, 0, 0, 3);
     if (s > 1) for (let i = 0; i < 5; i++) this.add(p.x, p.y, p.z, d.x * (4 + i * 4) + R() * 2, d.y * 8 + R() * 2, d.z * (4 + i * 4) + R() * 2, .8, .5, 1.8, .62, .56, .5, .4, 0, 0, 3); }
-  boom(x, y, z, s) {
-    this.flash(x, y + 1, z, 260 * s, .3); this.add(x, y, z, 0, 0, 0, .1, 2.4 * s, 3.2 * s, 7, 4.6, 2.2, 1, 1, 1); this.add(x, y, z, 0, 0, 0, .3, s, 5 * s, 2.4, 1.3, .6, .6, 3, 1);
-    const K = Math.round(8 + 6 * s);
-    for (let i = 0; i < K; i++) { const a = R() * 9 * s, b = Math.random() * 8 * s, c = R() * 9 * s; this.add(x, y, z, a, b, c, .28 + Math.random() * .3, .8 * s, 2 * s, 4.4, 1.7, .4, .85, 0, 1, 4); this.add(x, y, z, a * .8, b + 1, c * .8, 1 + Math.random() * 1.1, .7 * s, 2.8 * s, .13, .115, .11, .72, 0, 0, 3, -1.5); }
-    for (let i = 0; i < K; i++) this.ember(x, y, z, R() * 26 * s, Math.random() * 20 * s, R() * 26 * s, .4 + Math.random() * .5, .07);
+  boom(x, y, z, s) { // 번쩍임 → 구르는 불덩이 → 그을음 순서. 번진 빛은 화면 전체를 다시 그리지 않고 큰 빛 두 장으로 낸다
+    const r = Math.random, K = Math.round(5 + 4 * s), low = y < 3 * s + 1; this.flash(x, y + 1, z, 420 * s, .42, '#ff9a48');
+    if (low) for (let i = 0; i < 8; i++) { const a = i * .785 + r() * .5, q = (11 + r() * 5) * s; this.add(x, Math.max(.3, y - s), z, Math.cos(a) * q, .8, Math.sin(a) * q, .6 + r() * .3, .5 * s, 2 * s, .46, .39, .32, .34, 0, 0, 3.5); }
+    for (let i = 0; i < K; i++) { const a = R() * 6 * s, b = r() * 7 * s, c = R() * 6 * s; this.add(x + a * .08, y, z + c * .08, a, b + 1.5, c, 1.3 + r() * 1.2, .6 * s, 3 * s, .12, .105, .1, .66, 0, 0, 2.6, -1.6); }
+    for (let i = 0; i < K + 3; i++) { const a = R() * 13 * s, b = (r() * 1.5 - .3) * 9 * s, c = R() * 13 * s; this.fire(x, y + .2, z, a, b, c, .5 + r() * .45, .9 * s, (2.1 + r() * .9) * s, 1.15, 1, 0, 5, -3); }
+    this.jag(x, y, z, this._a.set(0, 0, 0), 0, .09, 3.4 * s, 4.4 * s, 1.25); if (this.seen(x, y + 1, z)) { this.halo(x, y + .4, z, 10 * s, .13, .6, 1.9, 1, .45, 2); this.halo(x, y + .6 * s, z, 8 * s, .55, .5, 1.5, .5, .09, 2); } this.add(x, y, z, 0, 0, 0, .2, s, 6 * s, 2, 1.2, .7, .4, 3, 1);
+    for (let i = 0; i < 10 + 8 * s; i++) this.ember(x, y, z, R() * 28 * s, r() * 22 * s, R() * 28 * s, .4 + r() * .6, .04 + r() * .05);
   }
   // 미사일 꼬리: 흐릿하고 어두운 연기가 지나온 길을 따라 이어진다. s에 남은 거리를 기억해 빠르기와 상관없이 고르게 놓는다
   trail(s, d, l) {
@@ -174,7 +194,7 @@ function atlas() { // 128px 그림 4장: 0연기 1불빛 2불꽃 3고리 (캔버
   return new THREE.CanvasTexture(c);
 }
 // 이어 붙여도 티가 나지 않는 잡음 무늬. 불길의 모양을 뜯는 데 쓴다
-function noise() {
+export function noise() {
   const N = 128, o = new Uint8Array(N * N * 4), G = [4, 8, 16, 32].map(k => Float32Array.from({ length: k * k }, Math.random)); const sm = t => t * t * (3 - 2 * t);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let v = 0, w = .5; G.forEach((g, q) => { const k = 4 << q, x = i / N * k, y = j / N * k, a = x | 0, b = y | 0, u = sm(x - a), t = sm(y - b), A = (m, n) => g[(m % k) + (n % k) * k]; v += w * ((A(a, b) * (1 - u) + A(a + 1, b) * u) * (1 - t) + (A(a, b + 1) * (1 - u) + A(a + 1, b + 1) * u) * t); w *= .55; }); const e = Math.max(0, Math.min(255, ((v / 1.02 - .5) * 1.7 + .5) * 255)); o.set([e, e, e, 255], (i + j * N) * 4); }
   const t = new THREE.DataTexture(o, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;

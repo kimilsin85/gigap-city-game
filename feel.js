@@ -1,6 +1,7 @@
 // 1인칭 손맛: 반동, 총구 불꽃, 탄피, 재장전 동작, 명중 멈칫, 피격 충격
 import * as THREE from 'three';
 import { MUZZLE } from './mechs.js';
+import { JAG, noise } from './fx.js';
 import * as S from './sound.js';
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -16,8 +17,13 @@ export class Feel {
   constructor(vm, scene, armR, armL, cockpit, mat, el) {
     Object.assign(this, { armR, armL, cockpit, el, on: true, amount: 1 }); const P = this.sp = { p: new Spring(230), y: new Spring(230), r: new Spring(200, .55), z: new Spring(260, .7), g: new Spring(240, .6), b: new Spring(190, .8), hx: new Spring(150, .4), hy: new Spring(150, .4), l: new Spring(220, .6), d: new Spring(150, .62), n: new Spring(170, .7) }; this.springs = Object.values(P);
     // 총구 불꽃: 앞에서 본 별 모양 하나와 길게 뻗는 불길 둘
-    const fm = new THREE.MeshBasicMaterial({ map: star(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), jm = new THREE.MeshBasicMaterial({ map: jet(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    this.flash = new THREE.Group(); this.star = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fm); const jg = new THREE.PlaneGeometry(.55, 1.7).translate(0, .8, 0).rotateX(-Math.PI / 2); this.jet = [0, Math.PI / 2].map(a => { const m = new THREE.Mesh(jg, jm); m.rotation.z = a; return m; }); this.flash.add(this.star, ...this.jet); this.flash.visible = false; vm.add(this.flash); this.fT = 0;
+    const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, uniforms: { n: { value: noise() }, sd: { value: 0 }, tm: { value: 0 }, bl: { value: 0 } }, vertexShader: 'varying vec2 w;void main(){w=position.xy*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `uniform sampler2D n;uniform float sd,tm,bl;varying vec2 w;void main(){float ht=.72,al=.95;${JAG}
+      if(bl>.5)o=o.bgr;gl_FragColor=vec4(o,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      gl_FragColor=vec4(gl_FragColor.rgb*k,1.);}` }), hm = new THREE.MeshBasicMaterial({ map: halo(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), jm = new THREE.MeshBasicMaterial({ map: jet(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.flash = new THREE.Group(); this.star = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fm); const jg = new THREE.PlaneGeometry(.55, 1.7).translate(0, .8, 0).rotateX(-Math.PI / 2); this.jet = [0, Math.PI / 2].map(a => { const m = new THREE.Mesh(jg, jm); m.rotation.z = a; return m; }); this.halo = new THREE.Mesh(this.star.geometry, hm); this.flash.add(this.halo, this.star, ...this.jet); this.flash.visible = false; vm.add(this.flash); this.fT = 0;
     this.light = new THREE.PointLight('#ffb35c', 0, 5, 1.4); vm.add(this.light); this.lT = 0;
     // 탄피와 불똥
     const pool = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); vm.add(o); o.list = []; o.cap = n; return o; };
@@ -52,7 +58,7 @@ export class Feel {
     s.p.push(K[0] * a); s.y.push(rand(-1, 1) * K[1] * a); s.r.push(rand(.4, 1) * (Math.random() < .5 ? -1 : 1) * K[2] * a); s.b.push(K[6] * a * .1);
     if (side > 0) { s.z.push(K[3]); s.g.push(K[4]); } else s.l.push(K[3]); if (id === 'falcon' && kind === 'gun') { side > 0 ? s.l.push(K[3]) : (s.z.push(K[3]), s.g.push(K[4])); this.eject(-side, 1); }
     this.heat = Math.min(1, this.heat + (kind === 'gun' ? .05 : .4)); if (kind !== 'gun') S.shotBody(kind); /* 기관총은 녹음만 쓴다 */ if (K[0] > 1) this.buzz(35); else if (kind !== 'flame') this.buzz(8);
-    if (K[5]) { this.fT = this.fM = K[5] > 1.5 ? .085 : .045; this.fS = K[5] * rand(.8, 1.2) * .42; this.flash.rotation.z = rand(0, 6); this.fSide = side; const c = blue ? [1.2, 3, 6] : [3, 1.4, .42]; this.star.material.color.setRGB(...c); this.jet[0].material.color.setRGB(...c); this.light.color.set(blue ? '#7fd0ff' : '#ffb35c'); this.lP = K[5] * 5; }
+    if (K[5]) { this.fT = this.fM = K[5] > 1.5 ? .085 : .045; this.fS = K[5] * rand(.8, 1.2) * .42; this.flash.rotation.z = rand(0, 6); this.fSide = side; const c = blue ? [1.2, 3, 6] : [3, 1.4, .42]; const u = this.star.material.uniforms; u.sd.value = Math.random(); u.bl.value = blue ? 1 : 0; this.halo.material.color.setRGB(...(blue ? [.07, .2, .46] : [.5, .22, .05])); this.jet[0].material.color.setRGB(...c); this.light.color.set(blue ? '#7fd0ff' : '#ffb35c'); this.lP = K[5] * 5; }
     else if (kind === 'flame') { this.light.color.set('#ff8a3c'); this.lP = rand(3, 6); this.fSide = 1; this.lT = .08; }
     if (kind === 'gun') this.eject(side, id === 'turtle' ? 1.25 : 1); else if (kind === 'cannon') setTimeout(() => { this.eject(1, 3.4); S.mech('clack', .5); }, 170);
   }
@@ -87,7 +93,7 @@ export class Feel {
     // 불꽃
     this.fT -= dt; this.lT -= dt; const on = this.fT > 0; this.flash.visible = on; if (on || this.lT > 0) {
       const arm = this.fSide < 0 ? armL : armR, z = MUZZLE[id]; arm.updateMatrixWorld(); this.flash.position.set(z[0] * this.fSide, z[1], z[2] - .25).applyMatrix4(arm.matrixWorld); this.light.position.copy(this.flash.position); this.light.position.y += .12;
-      if (on) { const k = this.fS * (.6 + .4 * this.fT / this.fM); this.star.scale.setScalar(k * 1.5); this.star.quaternion.identity(); for (const j of this.jet) j.scale.set(k * .8, k * .8, k); }
+      if (on) { const k = this.fS * (.6 + .4 * this.fT / this.fM); this.star.scale.setScalar(k * 1.3); this.star.material.uniforms.tm.value = 1 - this.fT / this.fM; this.halo.scale.setScalar(k * 3.4); this.star.quaternion.identity(); for (const j of this.jet) j.scale.set(k * .8, k * .8, k); }
     }
     this.light.intensity = on ? this.lP * this.fT / this.fM : this.lT > 0 ? this.lP : 0;
     this.fly(this.brass, dt, 5.5); this.fly(this.spark, dt, 4); this.fly(this.puff, dt, -.4);
@@ -135,3 +141,4 @@ function crack() { // 조종석 유리에 난 금
   let s = ''; const n = 7 + Math.floor(Math.random() * 4), R = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rand(-.25, .25), l = rand(38, 96); let x = 0, y = 0, d = 'M0 0'; const p = []; for (let j = 1; j < 5; j++) { const q = a + rand(-.16, .16); x = Math.cos(q) * l * j / 4; y = Math.sin(q) * l * j / 4; p.push([x, y]); d += `L${x.toFixed(1)} ${y.toFixed(1)}`; } R.push(p); s += `<path d="${d}"/>`; }
   for (let i = 0; i < n; i++) for (const j of [0, 1]) if (Math.random() < .72) { const p = R[i][j], q = R[(i + 1) % n][j]; s += `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}" stroke-opacity=".6"/>`; } return `<g fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2.6" transform="translate(1 1)">${s}</g><g fill="none" stroke="#e8f6ff" stroke-width="1.1">${s}</g><circle r="5" fill="#e8f6ff" fill-opacity=".5"/>`;
 }
+function halo() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#999'); g.addColorStop(.25, '#444'); g.addColorStop(.6, '#101010'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
