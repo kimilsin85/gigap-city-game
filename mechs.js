@@ -14,7 +14,7 @@ export const CLASSES = [
   {
     id: 'bear', name: '모놀리스', type: '중형', desc: '두꺼운 장갑과 대포. 정면 싸움을 버팁니다.', perk: { name: '버티기', text: '멈춰 서면 받는 피해 30% 감소' }, power: .8,
     hp: 450, speed: 9, boost: 21, boostMax: 70, jet: true, r: 1.85, h: 5.3, eye: 4.35, turn: .8,
-    main: { name: '120mm 활강포', kind: 'cannon', dmg: 58, rate: .95, mag: 6, reload: 2.6, spread: .004, speed: 130, splash: 5 },
+    main: { name: '120mm 활강포', kind: 'cannon', dmg: 58, rate: .95, mag: 6, reload: 2.6, spread: .004, speed: 220, splash: 5 },
     sub: { name: '로켓 일제사격', kind: 'rocket', n: 8, dmg: 20, cd: 10, splash: 4 },
     legs: { n: 2, a: 1.2, b: 1.25, hip: 2.05, w: 1.2, bend: 1, stride: 1.3, foot: .35 },
   },
