@@ -4,6 +4,7 @@ import { Builder, col, tint } from './geo.js';
 import { gangnam, gangnamPaint, signTexture } from './gangnam.js';
 import { park, parkPaint, Forest } from './park.js';
 import { mars, marsPaint } from './mars.js';
+import { rangeMap, rangePaint } from './range.js';
 
 export let W = 84, D = 54, MAP = '';       // 맵 절반 크기(m)
 export const SUN = new THREE.Vector3(-.62, .5, .42).normalize();
@@ -67,6 +68,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   };
 
   if (map === 'gangnam') gangnam({ B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D }); else if (P) park({ B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts }); else if (M) mars(Object.assign(cliff, { B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D })); else {
+  if (map === 'range') rangeMap({ B, solid, block, container, barrier, STL, HAZ, LAMP, DK }); else {
   // 가운데 단과 경사로
   solid(0, 0, 24, 16, 4, 0, 1); block(B.wall, 0, 0, 24, 16, 4, col('#c9c0b2'));
   for (const s of [-1, 1]) { for (let i = 0; i < 24; i++) B.prop.box(1, .4, .25, HAZ[i % 2], { x: -11.5 + i, y: 3.85, z: s * 8, c: 0 }); }
@@ -124,6 +126,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   for (const lx of [-6, 6]) { B.prop.box(.3, .3, 84, col('#66563f'), { x: lx, y: 27.6, z: 0, c: 0 }); for (let i = 0; i < 28; i++) B.prop.box(.18, 3.3, .18, col('#66563f'), { x: lx, y: 26.4, z: -40.5 + i * 3, rx: i % 2 ? .55 : -.55, c: 0 }); for (let i = -13; i <= 13; i += 2) B.prop.box(.12, 1, .12, STL, { x: lx * 1.13, y: 25.8, z: i * 3, c: 0 }); }
   for (const s of [-1, 1]) for (const lx of [-6, 6]) for (let i = 0; i < 7; i++) B.prop.box(1.75, .1, 1.75, col('#4c4130'), { x: lx, y: 2.6 + i * 3.2, z: s * 35, c: 0 });
   B.prop.box(9, 1.6, 5, DK, { y: 26, z: -12, c: .1 }); block(B.cont, 0, -12, 12.1, 2.4, 2.55, col('#3f7f96', .9), 14); for (const a of [-4, 4]) for (const b of [-1, 1]) B.prop.box(.07, 8.6, .07, DK, { x: a, y: 20.8, z: -12 + b, c: 0 });
+  }
   const far = B.far, FC = ['#b5a98a', '#a39c86', '#8f8873', '#c0b596', '#99917f'];
   // 외벽 바로 뒤 거리 건물, 그 뒤로 도심
   for (const s of [-1, 1]) { for (let x = -84; x < 92; x += 0) { const w = 14 + rnd() * 12, h = 12.8 + Math.floor(rnd() * 5) * 3.2; tower(B.out, x + w / 2, s * (68 + rnd() * 5), w, 16, h, col(FC[Math.floor(rnd() * 5)]), 1); x += w + (rnd() < .3 ? 7 : .6); } for (let z = -56; z < 60; z += 0) { const d = 14 + rnd() * 12, h = 12.8 + Math.floor(rnd() * 6) * 3.2; tower(B.out, s * (98 + rnd() * 5), z + d / 2, 16, d, h, col(FC[Math.floor(rnd() * 5)]), 1); z += d + (rnd() < .3 ? 7 : .6); } }
@@ -177,7 +180,7 @@ function groundPaint(aniso, map) {
   // 갈라진 아스팔트와 덧댄 자국
   for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(28,26,22,${.1 + rnd() * .16})`; x.fillRect((rnd() - .5) * 2 * W, (rnd() - .5) * 2 * D, 2 + rnd() * 7, 1.5 + rnd() * 4); }
   x.strokeStyle = 'rgba(18,16,13,.6)'; for (let i = 0; i < 120; i++) { let a = (rnd() - .5) * 2 * W, b = (rnd() - .5) * 2 * D, e = rnd() * 6.28; x.lineWidth = .06 + rnd() * .1; x.beginPath(); x.moveTo(a, b); for (let j = 0; j < 9; j++) { e += (rnd() - .5) * 1.5; a += Math.cos(e) * .9; b += Math.sin(e) * .9; x.lineTo(a, b); } x.stroke(); }
-  if (map === 'gangnam') gangnamPaint(x, W, D, rnd); else {
+  if (map === 'gangnam') gangnamPaint(x, W, D, rnd); else if (map === 'range') rangePaint(x); else {
   x.fillStyle = 'rgba(232,226,206,.6)'; for (const s of [-1, 1]) for (let i = 0; i < 9; i++) x.fillRect(s * 46 - 2.2, s * 19 - 6.6 + i * 1.6, 4.4, .8); // 횡단보도
   x.setLineDash([3, 3]); x.strokeStyle = 'rgba(232,226,206,.6)'; x.lineWidth = .26; for (const s of [-1, 1]) for (const o of [14.5, 23.5]) { x.beginPath(); x.moveTo(-62, s * o); x.lineTo(62, s * o); x.stroke(); } x.setLineDash([]);
   x.strokeStyle = 'rgba(222,168,52,.85)'; x.lineWidth = .26;

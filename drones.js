@@ -36,7 +36,7 @@ export class Drones {
   }
   update(dt) {
     const B = this.B, fx = B.fx, N = [0, 0, 0];
-    for (const m of B.mechs) if (m.cls.id === 'otter' && m.alive && !B.over) this.guard(m, dt);
+    for (const m of B.mechs) if (m.cls.id === 'otter' && m.alive && !m.ally && !B.over) this.guard(m, dt);
     for (const o of B.drones) if (o.alive && (!o.owner.alive || (o.guard && o.owner.dr?.indexOf(o) < 0)) && (o.guard || Math.random() < dt * 2)) { o.alive = false; fx.boom(o.pos.x, o.pos.y, o.pos.z, .8); S.dronePop(o.pos, .8); }
     B.drones = B.drones.filter(o => o.alive && (o.life -= dt) > 0);
     for (const o of B.drones) {

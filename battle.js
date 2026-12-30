@@ -8,6 +8,7 @@ import { bulletOf } from './fx.js';
 import { Drones } from './drones.js';
 import { Dents } from './dents.js';
 import { Waves, CAP } from './wave.js';
+import { Range, COUNT } from './range.js';
 import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), e = V(), UP = new THREE.Vector3(0, 1, 0);
@@ -25,25 +26,26 @@ export class Battle {
     this.shell = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .16, .9, 7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 220);
     this.shell.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(660), 3); this.shell.count = 0; this.shell.frustumCulled = false; scene.add(this.shell); this.air = new Drones(scene, mat, this); this.dents = new Dents(scene); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion();
   }
-  start({ size, level, cls, limit, goal, auto, boss, bossMat, wave }) {
+  start({ size, level, cls, limit, goal, auto, boss, bossMat, wave, range }) {
+    this.range = range ? new Range(this) : null;
     this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.fx.di = this.fx.dec.count = 0;
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new Boss(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
     this.mechs.length = this.shots.length = this.debris.length = 0; this.score = [0, 0]; this.level = level; this.left = limit; this.goal = goal; this.over = false; this.time = 0;
     const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1];
-    for (let i = 0; i < (wave ? size + CAP : size * 2); i++) {
-      const t = wave ? +(i >= size) : i % 2, me = i === 0, k = wave ? (t ? i - size : i) : Math.floor(i / 2), m = {
+    for (let i = 0; i < (range ? COUNT : wave ? size + CAP : size * 2); i++) {
+      const t = range ? this.range.team(i) : wave ? +(i >= size) : i % 2, me = i === 0, k = wave ? (t ? i - size : i) : Math.floor(i / 2), m = {
         id: i, team: t, name: me ? '나' : nm[i % nm.length], bot: !me || auto, me, next: me ? cls : mix[k % 8], pos: V(), vel: V(), eye: V(), dir: V(), kills: 0, deaths: 0, dealt: 0, fixed: 0,
         ctl: { mx: 0, mz: 0, jump: 0, boost: 0, fire: 0, sub: 0, pod: 0, reload: 0 }, ai: { t: Math.random() * .2, path: null, i: 0, tgt: null, see: 0, side: 1, sideT: 0, ex: 0, ey: 0, stuck: 0, lx: 0, lz: 0, burst: 0 }, slot: k,
       };
-      if (wave && !i) { this.me = m; this.wave = new Waves(this, bossMat); } this.mechs.push(m); this.spawn(m); if (wave && t) { m.alive = false; m.wait = Infinity; }
+      if (wave && !i) { this.me = m; this.wave = new Waves(this, bossMat); } if (range) { this.range.setup(m, i); if (!i) this.me = m; } this.mechs.push(m); this.spawn(m); if (wave && t) { m.alive = false; m.wait = Infinity; }
     }
     this.me = this.mechs[0];
   }
   spawn(m) {
     m.dr = m.dn = m.last = m.dents = null; let cl = CLASSES[m.next]; const Z = m.mod?.size || 1; if (m.mod) cl = { ...cl, hp: Math.round(cl.hp * m.mod.hp), r: cl.r * Z, h: cl.h * Z, eye: cl.eye * Z, name: m.mod.name || cl.name }; m.cls = cl; const s = m.team ? 1 : -1, n = m.slot; m.rig = new Rig(cl); m.rig.root.scale.setScalar(Z);
     m.pos.set(s * (73 + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
-    if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
-    Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 });
+    if (this.range) this.range.spawn(m); else if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
+    Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
     m.ai.path = null; m.ai.tgt = null;
   }
   // 보스 모드 출격: 호위는 보스 뒤, 공격은 앞쪽 거리나 옥상
@@ -62,7 +64,7 @@ export class Battle {
 
   update(dt) {
     this.haze = MAP === 'mars' ? stormAt(this.time) : 0; // 모래 폭풍: 봇과 유도탄이 보는 거리도 줄어든다
-    if (!this.over) { this.time += dt; this.left -= dt; if (this.wave) this.wave.update(dt); else if (this.boss) { if (this.left <= 0) this.finishBoss(false); } else if (this.left <= 0 || Math.max(...this.score) >= this.goal) { this.over = true; this.on.end?.(); } }
+    if (!this.over) { this.time += dt; this.left -= dt; if (this.range) this.range.update(dt); else if (this.wave) this.wave.update(dt); else if (this.boss) { if (this.left <= 0) this.finishBoss(false); } else if (this.left <= 0 || Math.max(...this.score) >= this.goal) { this.over = true; this.on.end?.(); } }
     for (const m of this.mechs) {
       if (!m.alive) { m.wait -= dt; if (m.wait <= 0 && !this.over && (!m.me || m.ready || m.bot)) { this.spawn(m); if (m.me) this.on.spawn?.(); } continue; }
       if (m.bot) this.think(m, dt); this.move(m, dt); this.weapons(m, dt);
@@ -193,7 +195,7 @@ export class Battle {
       this.pops = [.16, .34, .6].map(t => ({ t, x: a.x + rand(-2, 2), y: a.y + rand(-1, 1.5), z: a.z + rand(-2, 2) }));
     }
     for (const [n, o] of m.rig.parts()) { const p = V(), q = new THREE.Quaternion(), s = V(); o.matrixWorld.decompose(p, q, s); if (this.debris.length > 90) this.debris.shift(); this.debris.push({ cls: m.cls.id, team: m.team, n, p, q, r: V(), w: V().set(rand(-6, 6), rand(-6, 6), 0), v: V().set(rand(-9, 9), rand(5, 15), rand(-9, 9)).multiplyScalar(far).addScaledVector(m.vel, .4), t: rand(6, 9), smoke: Math.random() < .4 }); }
-    this.fx.mark(m.pos.x, m.pos.y + .01, m.pos.z, UP, 9); if (m.chief) { m.mark = m.spot = 0; this.fx.boom(a.x, a.y + 2, a.z, 2.4); } this.wave?.died(m); this.on.kill?.(m, by);
+    this.fx.mark(m.pos.x, m.pos.y + .01, m.pos.z, UP, 9); if (m.chief) { m.mark = m.spot = 0; this.fx.boom(a.x, a.y + 2, a.z, 2.4); } this.wave?.died(m); this.range?.died(m); this.on.kill?.(m, by);
   }
 
   weapons(m, dt) {
