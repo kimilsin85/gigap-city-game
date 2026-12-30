@@ -210,7 +210,7 @@ export class Battle {
   }
 
   weapons(m, dt) {
-    const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; m.podO -= dt; m.flame = Math.max(0, m.flame - dt);
+    const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; if (m.mgT > 0 && ((m.mgT += dt) > .3 || !k.fire || m.reT > 0 || m.ammo <= 0) && m.mgT > .04) { S.tail(m.mgN, m.me ? null : m.pos, m.me ? m.mgN === 'mc-end' ? .7 : 1 : .6, m.mgT); m.mgT = 0; } /* 연사가 멈추면 총성이 멀리 울린다 */ m.podO -= dt; m.flame = Math.max(0, m.flame - dt);
     if (m.reT > 0) { m.reT -= dt; if (m.reT <= 0) { m.ammo = M.mag;  } } else if (m.ammo <= 0 || (k.reload && m.ammo < M.mag)) { m.reT = M.reload;  }
     if (L.sub.kind === 'shield') { if (m.bot) m.shield = !!k.sub; else { if (k.sub && !m.subW0) { m.shield = !m.shield; if (m.me && !m.shield) S.servo(.16, -1); } m.subW0 = k.sub; } // 사람은 한 번 눌러 켜고 다시 눌러 끈다
       const w = m.gd, sh = m.shield && !(k.fire && m.reT <= 0 && m.ammo > 0) && m.flame <= 0 && m.podO <= 0; m.gd = clamp(w + (sh ? dt : -dt) / .18, 0, 1); if (m.me && w <= .65 && m.gd > .65) S.clang(null, .3); } // 방패: 다 모였을 때만 막고, 쏘면 열린다
@@ -225,7 +225,7 @@ export class Battle {
       if (M.kind === 'gun' || M.kind === 'rail') for (let arm = 0; arm < (L.id === 'falcon' ? 2 : 1); arm++) {
         if (arm) { m.alt = !m.alt; this.muzzle(m, b); m.alt = !m.alt; this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); }
         const wall = ray(m.eye, c, M.range), t = this.hitMech(m.eye, c, wall, m.team, m), len = this.hitT; e.copy(m.eye).addScaledVector(c, len); d.subVectors(e, b); const tl = d.length(); d.divideScalar(tl || 1);
-        if (M.kind === 'gun') { this.fx.tracer(b, d, tl, bulletOf(m, this), .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .75); if (!arm) S.play(m.me ? 'g-mg' : 'g-enemy', snd, m.me ? .55 : .5, .68, .04); if (m.me) m.shake = Math.max(m.shake, .1); }
+        if (M.kind === 'gun') { this.fx.tracer(b, d, tl, bulletOf(m, this), .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .75); if (!arm) { S.play(m.siege ? 'mc' : 'mg', snd, m.me ? m.siege ? .62 : .9 : .6, 1, m.me ? 0 : .04); m.mgT = .001; m.mgN = m.siege ? 'mc-end' : 'mg-end'; } if (m.me) m.shake = Math.max(m.shake, .1); }
         else { this.fx.beam(b, d, tl, new THREE.Color(1.6, 3.4, 6), m.zoom ? .07 : .16); this.fx.beam(b, d, tl, new THREE.Color(.25, .7, 1.8), m.zoom ? .2 : .5, .55); if (!(m.me && m.zoom)) { this.fx.muzzle(b, d, 1.6); this.fx.flash(b.x, b.y, b.z, 160, .2); } S.heavyShot(snd); if (m.me) m.shake = .8; }
         if (t) { this.dent(t, m.eye, c, e, M.kind === 'rail' ? 1.05 : .55); this.hurt(t, M.dmg, m, e, 'hit'); this.fx.spark(e.x, e.y, e.z, a.copy(c).negate(), M.kind === 'rail' ? 16 : 5, 1); if (Math.random() < .4) S.clang(t.me ? null : t.pos, .3); }
         else if (len < M.range - .1) { ray(m.eye, c, M.range); this.fx.spark(e.x, e.y, e.z, hitN, M.kind === 'rail' ? 12 : 4); if (!this.dents.onWall(e, c, M.kind === 'rail' ? 1.5 : .62) && MAP === 'park' && Math.abs(e.x) < W - 1 && Math.abs(e.z) < D - 1) this.fx.mark(e.x, e.y, e.z, hitN, .5); }
