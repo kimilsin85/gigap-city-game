@@ -177,3 +177,5 @@ kbd{display:inline-block;font:600 12px/1.5 "Gigap Sans",sans-serif;padding:0 6px
 
 /* 드론 카메라 화면 */
 #dcam{display:none;inset:0;color:#d9fff0;background:radial-gradient(ellipse at center,transparent 62%,rgba(8,18,16,.5))}.dr #dcam{display:block}#dcam i{position:absolute;width:34px;height:34px;border:2px solid rgba(217,255,240,.8);border-width:2px 0 0 2px;left:27%;top:25%}#dcam i:nth-child(2){left:auto;right:27%;border-width:2px 2px 0 0}#dcam i:nth-child(3){top:auto;bottom:27%;border-width:0 0 2px 2px}#dcam i:nth-child(4){left:auto;right:27%;top:auto;bottom:27%;border-width:0 2px 2px 0}#dcam span{position:absolute;bottom:27%;font-size:15px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000;padding:0 0 6px}#dcA{left:calc(27% + 14px)}#dcB{right:calc(27% + 14px)}
+/* 기체 번호: 숫자 키와 같다 */
+#pick button{position:relative}#pick em{position:absolute;left:7px;top:5px;font-style:normal;font-weight:700;font-size:15px;line-height:1;color:var(--go)}#pick [aria-pressed=true] em{color:#241a10}@media(max-height:560px){#pick em{font-size:13px;left:6px;top:4px}}
