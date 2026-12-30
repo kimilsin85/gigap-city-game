@@ -10,7 +10,7 @@ import { bulletOf } from './fx.js';
 import * as Nest from './nest.js';
 import { Drones } from './drones.js';
 import { Dents } from './dents.js';
-import { Waves, CAP } from './wave.js';
+import { Waves } from './wave.js';
 import { Range, COUNT } from './range.js';
 import * as S from './sound.js';
 
@@ -36,12 +36,12 @@ export class Battle {
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new ({ asura: Asura, bulgasari: Bulgasari }[who] || Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
     this.mechs.length = this.shots.length = this.debris.length = 0; this.score = [0, 0]; this.level = level; this.left = limit; this.goal = goal; this.over = false; this.time = 0;
     const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1]; mix[Math.random() < .5 ? 2 : 4] = 6; // 한 자리는 드론형이 맡는다
-    for (let i = 0; i < (range ? COUNT : wave ? size + CAP : size * 2); i++) {
-      const t = range ? this.range.team(i) : wave ? +(i >= size) : i % 2, me = i === 0, k = wave ? (t ? i - size : i) : Math.floor(i / 2), m = {
+    for (let i = 0; i < (range ? COUNT : wave ? size : size * 2); i++) {
+      const t = range ? this.range.team(i) : wave ? 0 : i % 2, me = i === 0, k = wave ? i : Math.floor(i / 2), m = {
         id: i, team: t, name: me ? '나' : nm[i % nm.length], bot: !me || auto, me, next: me ? cls : mix[k % 8], pos: V(), vel: V(), eye: V(), dir: V(), kills: 0, deaths: 0, dealt: 0, fixed: 0,
         ctl: { mx: 0, mz: 0, jump: 0, boost: 0, fire: 0, sub: 0, pod: 0, reload: 0 }, ai: { t: Math.random() * .2, path: null, i: 0, tgt: null, see: 0, side: 1, sideT: 0, ex: 0, ey: 0, stuck: 0, lx: 0, lz: 0, burst: 0 }, slot: k,
       };
-      if (wave && !i) { this.me = m; this.wave = new Waves(this, bossMat); } if (range) { this.range.setup(m, i); if (!i) this.me = m; } this.mechs.push(m); this.spawn(m); if (wave && t) { m.alive = false; m.wait = Infinity; }
+      if (wave && !i) { this.me = m; this.wave = new Waves(this, bossMat); } if (range) { this.range.setup(m, i); if (!i) this.me = m; } this.mechs.push(m); this.spawn(m);
     }
     this.me = this.mechs[0];
   }
