@@ -4,6 +4,7 @@ import { Builder, col, tint } from './geo.js';
 import { gangnam, gangnamPaint, signTexture } from './gangnam.js';
 import { park, parkPaint, Forest } from './park.js';
 import { mars, marsPaint } from './mars.js';
+import { tokyo, tokyoPaint, JP } from './tokyo.js';
 import { rangeMap, rangePaint } from './range.js';
 
 export let W = 84, D = 54, MAP = '';       // 맵 절반 크기(m)
@@ -15,7 +16,7 @@ export const nav = { h: new Float32Array(0), ok: new Uint8Array(0) };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const mir = f => { f(1); f(-1); };          // 점대칭으로 양 팀 조건을 같게 한다
 
-export let root; export let forest = null; const LONG = { gangnam: 42, park: 48, mars: 48 }; // 긴 맵의 절반 너비
+export let root; export let forest = null; const LONG = { gangnam: 42, park: 48, mars: 48, tokyo: 48 }; // 긴 맵의 절반 너비
 export function buildWorld(top, tex, aniso, map = 'dock') {
   if (root) { top.remove(root); root.traverse(o => { if (o.geometry) { o.geometry.dispose(); if (o.material.userData.own) o.material.map?.dispose(); o.material.dispose(); } }); }
   root = new THREE.Group(); top.add(root); const scene = root; seed = 7; MAP = map; boxes.length = pads.length = ramps.length = roofs.length = 0;
@@ -60,14 +61,14 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     const r = tint(c, .62); B.far.box(w + .8, 1, d + .8, r, { x, y: h + .3, z, c: 0 });
     if (det) { B.far.box(w * .3, 2.6, d * .3, r, { x: x + w * .18, y: h + 1.8, z: z - d * .15, c: 0 }); if (rnd() < .5) B.far.cyl(1.3, 1.3, 2.6, tint(c, .5), { x: x - w * .22, y: h + 2.6, z: z + d * .2, up: 1, n: 10 }); for (let i = 0; i < 3; i++) B.far.box(.12, 3 + rnd() * 4, .12, r, { x: x + (rnd() - .5) * w * .7, y: h + 2.4, z: z + (rnd() - .5) * d * .7, c: 0 }); }
   };
-  B.far = new Builder(.12); B.rock = new Builder(1 / 7); B.sand = new Builder(1 / 5); B.dome = new Builder(.1); B.frame = new Builder(.25); const cliff = {};
+  B.far = new Builder(.12); B.trim = new Builder(.25); B.rock = new Builder(1 / 7); B.sand = new Builder(1 / 5); B.dome = new Builder(.1); B.frame = new Builder(.25); const cliff = {};
   const bus = (x, z) => { // 버려진 버스: 엄폐물
     solid(x, z, 11.4, 2.9, 3.3); const c = col('#8f8a72', .9), q = B.prop; q.box(11.2, 2.3, 2.7, c, { x, y: 1.75, z, c: .16 }).box(11, .5, 2.6, col('#c4bea8', .9), { x, y: 3.05, z, c: .16, tz: .85 }).box(11.24, .22, 2.74, col('#5c4632'), { x, y: 1.35, z, c: 0 });
     for (let i = 0; i < 7; i++) q.box(1.22, .85, 2.76, WIN, { x: x - 4.3 + i * 1.42, y: 2.25, z, c: 0 }); q.box(11.26, .95, 2.2, WIN, { x, y: 2.2, z, c: 0 });
     for (const a of [-3.9, 3.4]) for (const e of [-1.2, 1.2]) q.cyl(.52, .52, .34, DK, { x: x + a, y: .52, z: z + e, n: 14 }); q.box(2.2, .3, 1.6, STL, { x: x - 2, y: 3.4, z, c: .05 });
   };
 
-  if (map === 'gangnam') gangnam({ B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D }); else if (P) park({ B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts }); else if (M) mars(Object.assign(cliff, { B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D })); else {
+  if (map === 'gangnam') gangnam({ B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D }); else if (map === 'tokyo') tokyo({ B, solid, tower, barrier, car, bus, boxes, ramps, pads, roofs, rnd, W, D }); else if (P) park({ B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts }); else if (M) mars(Object.assign(cliff, { B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D })); else {
   if (map === 'range') rangeMap({ B, solid, block, container, barrier, STL, HAZ, LAMP, DK }); else {
   // 가운데 단과 경사로
   solid(0, 0, 24, 16, 4, 0, 1); block(B.wall, 0, 0, 24, 16, 4, col('#c9c0b2'));
@@ -148,14 +149,14 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   const T = (n, srgb) => { const t = tex[n]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const add = (b, m, sh = true) => { if (!b.p.length) return; const g = b.geometry(), o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = sh; o.matrixAutoUpdate = false; scene.add(o); return o; };
   add(B.wall, std({ map: T('wall', 1), normalMap: T('wall_n') })); add(B.cont, std({ map: T('container', 1), normalMap: T('container_n'), roughness: .62, metalness: .25 }));
-  add(B.side, std({ map: T('siding', 1), normalMap: T('siding_n'), roughness: .7, metalness: .2 })); add(B.prop, std({ map: T('paint', 1), roughness: .68, metalness: .15 }));
+  add(B.side, std({ map: T('siding', 1), normalMap: T('siding_n'), roughness: .7, metalness: .2 })); add(B.prop, std({ map: T('paint', 1), roughness: .68, metalness: .15 })); { const t = add(B.trim, std({ map: T('paint', 1), roughness: .68, metalness: .15 }), false); if (t) t.receiveShadow = true; } // 잔 장식은 그림자를 만들지 않아 가볍다
   add(B.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false); add(B.far, std({ roughness: 1 }), false); const fm = std({ map: T('facade', 1), normalMap: T('facade_n'), roughness: .85 }); add(B.fac, fm); add(B.out, fm, false);
   if (P) { add(B.turf, std({ map: T('grass', 1), normalMap: T('grass_n'), roughness: 1 })); const wm = std({ color: '#8fa59c', roughness: .06, metalness: .92, envMapIntensity: 1.15 }); add(B.water, wm, false); }
   if (M) { // 화성: 절벽과 바위는 지층 그림, 돔은 비치는 유리
     const rm = std({ map: T('cliff', 1), normalMap: T('cliff_n'), roughness: .96 }); add(B.rock, rm); add(B.sand, std({ map: T('mars', 1), normalMap: T('mars_n'), color: new THREE.Color(2.15, 2.2, 1.85), roughness: 1 })); add(B.frame, std({ roughness: .6, metalness: .3 })); const c = new THREE.Mesh(cliff.cliff, rm); c.castShadow = c.receiveShadow = true; scene.add(c);
     const d = new THREE.Mesh(B.dome.geometry(), new THREE.MeshStandardMaterial({ color: '#e8c8b0', roughness: .06, metalness: .55, envMapIntensity: 1.5, transparent: true, opacity: .3, depthWrite: false })); d.renderOrder = 2; scene.add(d);
   }
-  if (LONG[map]) { const gm = std({ map: T('glass', 1), normalMap: T('glass_n'), roughness: .28, metalness: .35 }); add(B.glass, gm); add(B.glassO, gm, false); add(B.leaf, std({ roughness: 1 })); if (map === 'gangnam') { const st = signTexture(); st.anisotropy = aniso; const sm = new THREE.MeshBasicMaterial({ map: st, vertexColors: true }); sm.userData.own = 1; add(B.sign, sm, false); } }
+  if (LONG[map]) { const gm = std({ map: T('glass', 1), normalMap: T('glass_n'), roughness: .28, metalness: .35 }); add(B.glass, gm); add(B.glassO, gm, false); add(B.leaf, std({ roughness: 1 })); if (map === 'gangnam' || map === 'tokyo') { const st = signTexture(map === 'tokyo' ? JP : 0); st.anisotropy = aniso; const sm = new THREE.MeshBasicMaterial({ map: st, vertexColors: true }); sm.userData.own = 1; add(B.sign, sm, false); } }
 
   // 바닥
   const g = new THREE.PlaneGeometry(700, 700); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 78, uv.getY(i) * 78);
@@ -180,7 +181,7 @@ function groundPaint(aniso, map) {
   // 갈라진 아스팔트와 덧댄 자국
   for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(28,26,22,${.1 + rnd() * .16})`; x.fillRect((rnd() - .5) * 2 * W, (rnd() - .5) * 2 * D, 2 + rnd() * 7, 1.5 + rnd() * 4); }
   x.strokeStyle = 'rgba(18,16,13,.6)'; for (let i = 0; i < 120; i++) { let a = (rnd() - .5) * 2 * W, b = (rnd() - .5) * 2 * D, e = rnd() * 6.28; x.lineWidth = .06 + rnd() * .1; x.beginPath(); x.moveTo(a, b); for (let j = 0; j < 9; j++) { e += (rnd() - .5) * 1.5; a += Math.cos(e) * .9; b += Math.sin(e) * .9; x.lineTo(a, b); } x.stroke(); }
-  if (map === 'gangnam') gangnamPaint(x, W, D, rnd); else if (map === 'range') rangePaint(x); else {
+  if (map === 'gangnam') gangnamPaint(x, W, D, rnd); else if (map === 'tokyo') tokyoPaint(x, W, D, rnd); else if (map === 'range') rangePaint(x); else {
   x.fillStyle = 'rgba(232,226,206,.6)'; for (const s of [-1, 1]) for (let i = 0; i < 9; i++) x.fillRect(s * 46 - 2.2, s * 19 - 6.6 + i * 1.6, 4.4, .8); // 횡단보도
   x.setLineDash([3, 3]); x.strokeStyle = 'rgba(232,226,206,.6)'; x.lineWidth = .26; for (const s of [-1, 1]) for (const o of [14.5, 23.5]) { x.beginPath(); x.moveTo(-62, s * o); x.lineTo(62, s * o); x.stroke(); } x.setLineDash([]);
   x.strokeStyle = 'rgba(222,168,52,.85)'; x.lineWidth = .26;
@@ -199,10 +200,10 @@ function groundPaint(aniso, map) {
 
 // 하늘: 노을빛 구름을 한 번만 그려 배경과 반사에 함께 쓴다
 let skyRT, envRT;
-export function buildSky(renderer, scene, cool = 0, red = 0) {
+export function buildSky(renderer, scene, cool = 0, red = 0, dusk = 0) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: SUN }, k: { value: cool }, r: { value: red } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 d;uniform vec3 s;uniform float k,r;
+    side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: SUN }, k: { value: cool }, r: { value: red }, t: { value: dusk } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 d;uniform vec3 s;uniform float k,r,t;
     float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
     float fb(vec2 p){float a=.5,r=0.;for(int i=0;i<6;i++){r+=a*n(p);p=p*2.03+7.;a*=.5;}return r;}
@@ -213,6 +214,7 @@ export function buildSky(renderer, scene, cool = 0, red = 0) {
       vec2 p=v.xz/(y+.12)*.9;float q=fb(p*vec2(1.,1.7)+3.),cl=smoothstep(.32,.62,q)*smoothstep(.02,.16,y);
       float l=fb((p+s.xz*.25)*vec2(1.,1.7)+3.);vec3 e=mix(vec3(.3,.3,.26),vec3(.98,.86,.6),clamp((q-l)*3.+.55,0.,1.));c=mix(c,e,cl*.82);
       if(v.y<0.)c=mix(vec3(.55,.4,.33),vec3(.2,.17,.16),min(1.,-v.y*3.));c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.84,1.,1.),k*.8)*(1.-k*.12);
+      if(t>.5&&v.y>=0.)c=c*mix(vec3(1.16,.74,.6),vec3(.66,.64,1.02),smoothstep(0.,.55,y))+vec3(.34,.1,.08)*exp(-y*7.);
       if(r>.5){float su2=max(dot(v,s),0.);c=mix(vec3(.92,.55,.32),vec3(.42,.2,.13),smoothstep(0.,.6,y));c=mix(c,vec3(1.,.66,.4),exp(-y*10.)*.55);c+=vec3(.75,.82,1.)*(pow(su2,24.)*.3+pow(su2,260.)*.9)+vec3(.9,.95,1.)*smoothstep(.99965,.99985,su2)*14.;
         float q2=fb(v.xz/(y+.2)*vec2(.7,2.2)+5.);c=mix(c,vec3(1.,.72,.5),smoothstep(.5,.8,q2)*.35*smoothstep(.03,.2,y));
         float st=step(.9975,h(floor(v.xz/(y+.6)*230.)))*smoothstep(.45,.9,y);c+=st*.5;c=moon(c,v,normalize(vec3(.9,.36,-.34)),.085,2.);c=moon(c,v,normalize(vec3(.86,.5,.2)),.034,7.);c=moon(c,v,normalize(vec3(-.9,.3,-.3)),.05,4.);

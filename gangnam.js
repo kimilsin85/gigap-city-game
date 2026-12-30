@@ -106,22 +106,23 @@ const PICK = [['강남역 11', '#f3f1e8', '#2a8f4c'], ['강남역 5', '#f3f1e8',
 const LONG = ['24시 국밥', '영어학원', '안과 3층', '노래연습장', '커피', '약국', '면접 정장', '치과', '떡볶이', '만화카페', '피부과', '분식', '당구장', '사진관', '빵집', '미용실', '한의원', '고기집', '문구', '필라테스', '중고폰', '볼링장', '토익', '냉면', '꽃집', '안경', '치킨', '세탁소'];
 const TALL = ['성형외과', '피씨방', '노래방', '임대문의', '한식뷔페', '공인중개', '찜질방', '코인세탁', '방탈출', '수학학원', '이자카야', '정형외과', '스크린골프', '고시원', '횟집', '헬스장'];
 const PAL = [['#e8e2d0', '#b3261e'], ['#b3261e', '#fff3d6'], ['#1f4e8c', '#f4f1e6'], ['#f0c419', '#2a2118'], ['#1e6b52', '#f3efe0'], ['#22252a', '#ffd76a'], ['#f3efe6', '#1f4e8c'], ['#d9621e', '#fff6e2'], ['#5b2a6e', '#ffe6f2']];
-export function signTexture() {
+export function signTexture(J) { // J: 다른 도시의 간판 글자
+  const pick = J?.pick || PICK, long = J?.long || LONG, tall = J?.tall || TALL, FN = J?.font || '"Black Han Sans",sans-serif';
   const c = document.createElement('canvas'); c.width = c.height = 2048; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
   const put = (a, b, w, h, bg, fg, t, vert) => {
     x.fillStyle = bg; x.fillRect(a, b, w, h); x.strokeStyle = 'rgba(0,0,0,.4)'; x.lineWidth = 6; x.strokeRect(a + 3, b + 3, w - 6, h - 6); x.fillStyle = fg; const n = [...t];
-    if (vert) { const s = Math.min(w * .78, h * .92 / n.length); x.font = `${s}px "Black Han Sans",sans-serif`; n.forEach((k, i) => x.fillText(k, a + w / 2, b + h / 2 + (i - (n.length - 1) / 2) * s * 1.02)); } else { let s = h * .7; x.font = `${s}px "Black Han Sans",sans-serif`; const m = x.measureText(t).width; if (m > w * .88) x.font = `${s * w * .88 / m}px "Black Han Sans",sans-serif`; x.fillText(t, a + w / 2, b + h * .53); }
+    if (vert) { const s = Math.min(w * .78, h * .92 / n.length); x.font = `${s}px ${FN}`; n.forEach((k, i) => { x.save(); x.translate(a + w / 2, b + h / 2 + (i - (n.length - 1) / 2) * s * 1.02); if (k === 'ー') x.rotate(Math.PI / 2); x.fillText(k, 0, 0); x.restore(); }); } else { let s = h * .7; x.font = `${s}px ${FN}`; const m = x.measureText(t).width; if (m > w * .88) x.font = `${s * w * .88 / m}px ${FN}`; x.fillText(t, a + w / 2, b + h * .53); }
   };
-  [...PICK, ...LONG.map((t, i) => [t, ...PAL[(i * 4) % 9]])].forEach(([t, bg, fg], i) => put(i % 4 * 512, (i >> 2) * 128, 512, 128, bg, fg, t));
-  TALL.forEach((t, i) => put(i * 128, 1024, 128, 512, ...PAL[(i * 5 + 1) % 9], t, 1));
+  [...pick, ...long.map((t, i) => [t, ...PAL[(i * 4) % 9]])].forEach(([t, bg, fg], i) => put(i % 4 * 512, (i >> 2) * 128, 512, 128, bg, fg, t));
+  tall.forEach((t, i) => put(i * 128, 1024, 128, 512, ...PAL[(i * 5 + 1) % 9], t, 1));
   for (let i = 0; i < 8; i++) { // 전광판 화면
     const a = i * 256, b = 1536; x.save(); x.beginPath(); x.rect(a, b, 256, 512); x.clip(); const P = [['#123a7a', '#53d6ff'], ['#7a1230', '#ffb14a'], ['#0d4a44', '#a8ffcf'], ['#2d1a5e', '#ff7ad0'], ['#8a3a08', '#ffe27a'], ['#0c1220', '#ff4a3a'], ['#1a2c1c', '#d8ff5a'], ['#101418', '#8fd0e8']][i], g = x.createLinearGradient(a, b, a + 256, b + 512); g.addColorStop(0, P[0]); g.addColorStop(1, P[1]); x.fillStyle = g; x.fillRect(a, b, 256, 512);
-    if (i === 5) { x.fillStyle = '#ff4a3a'; x.font = '74px "Black Han Sans",sans-serif'; ['대피', '하십', '시오'].forEach((t, j) => x.fillText(t, a + 128, b + 150 + j * 92)); } else if (i === 7) { for (let j = 0; j < 260; j++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .5})`; x.fillRect(a + Math.random() * 256, b + Math.random() * 512, 30, 3); } } else { x.fillStyle = 'rgba(255,255,255,.88)'; for (let j = 0; j < 3; j++) { x.beginPath(); x.arc(a + 60 + j * 70, b + 170 + Math.sin(i + j * 2) * 60, 26 + (i * 13 + j * 17) % 40, 0, 7); x.globalAlpha = .35; x.fill(); } x.globalAlpha = 1; x.font = '58px "Black Han Sans",sans-serif'; x.fillText(['새해', '세일', '여행', '공연', '개업', '', '운동'][i] || '', a + 128, b + 400); }
+    if (i === 5) { x.fillStyle = '#ff4a3a'; x.font = '74px ' + FN; (J?.warn || ['대피', '하십', '시오']).forEach((t, j) => x.fillText(t, a + 128, b + 150 + j * 92)); } else if (i === 7) { for (let j = 0; j < 260; j++) { x.fillStyle = `rgba(255,255,255,${Math.random() * .5})`; x.fillRect(a + Math.random() * 256, b + Math.random() * 512, 30, 3); } } else { x.fillStyle = 'rgba(255,255,255,.88)'; for (let j = 0; j < 3; j++) { x.beginPath(); x.arc(a + 60 + j * 70, b + 170 + Math.sin(i + j * 2) * 60, 26 + (i * 13 + j * 17) % 40, 0, 7); x.globalAlpha = .35; x.fill(); } x.globalAlpha = 1; x.font = '58px ' + FN; x.fillText((J?.screen || ['새해', '세일', '여행', '공연', '개업', '', '운동'])[i] || '', a + 128, b + 400); }
     for (let j = 0; j < 512; j += 4) { x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(a, b + j, 256, 1.6); } x.restore();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function signs(b) {
+export function signs(b) {
   let n = 0; const V = (x, y, z) => new THREE.Vector3(x, y, z), lit = () => [1.5, .34, 1.1, .3, .8, 1.7, .42][n % 7];
   // s: 벽이 있는 쪽. 간판은 도로(-s) 쪽을 본다
   const quad = (x, y, z, s, w, h, r, k, side) => { const c = new THREE.Color(k, k, k), u0 = r[0] / 2048 + .001, u1 = (r[0] + r[2]) / 2048 - .001, v1 = 1 - r[1] / 2048 - .001, v0 = 1 - (r[1] + r[3]) / 2048 + .001, e = side ? 0 : -s; const p = side ? [V(x, y - h / 2, z - w / 2 * -side), V(x, y - h / 2, z + w / 2 * -side), V(x, y + h / 2, z + w / 2 * -side), V(x, y + h / 2, z - w / 2 * -side)] : [V(x - w / 2 * e, y - h / 2, z), V(x + w / 2 * e, y - h / 2, z), V(x + w / 2 * e, y + h / 2, z), V(x - w / 2 * e, y + h / 2, z)]; b.face(p, c, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); };
