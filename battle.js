@@ -4,6 +4,7 @@ import { CLASSES, Rig, MUZZLE, SUBMUZ, NOZZLE } from './mechs.js';
 import { W, D, pads, groundAt, ceilAt, pushOut, ray, hitN, sees, findPath, cellPos, okAt, nearCell, roofs, nav, MAP, root } from './world.js';
 import { stormAt } from './mars.js';
 import { Boss, routeAt, TOTAL } from './boss.js';
+import { Asura } from './asura.js';
 import { bulletOf } from './fx.js';
 import { Drones } from './drones.js';
 import { Dents } from './dents.js';
@@ -27,10 +28,10 @@ export class Battle {
     this.shell = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .16, .9, 7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 220);
     this.shell.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(660), 3); this.shell.count = 0; this.shell.frustumCulled = false; scene.add(this.shell); this.air = new Drones(scene, mat, this); this.dents = new Dents(scene); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion();
   }
-  start({ size, level, cls, limit, goal, auto, boss, bossMat, wave, range }) {
+  start({ size, level, cls, limit, goal, auto, boss, bossMat, who, wave, range }) {
     this.range = range ? new Range(this) : null;
     this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.fx.di = this.fx.dec.count = 0;
-    this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new Boss(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
+    this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new (who === 'asura' ? Asura : Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
     this.mechs.length = this.shots.length = this.debris.length = 0; this.score = [0, 0]; this.level = level; this.left = limit; this.goal = goal; this.over = false; this.time = 0;
     const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1];
     for (let i = 0; i < (range ? COUNT : wave ? size + CAP : size * 2); i++) {
@@ -181,7 +182,7 @@ export class Battle {
     } return t;
   }
   hurtBoss(m, amt, by, how) {
-    if (!m.alive || this.over) return; if (by.bot && this.boss.team === 0) amt *= .85; const crit = how === 'hit' && this.hitPart === 'core'; if (crit) amt *= 2; if (by.siege && how === 'hit') amt *= 2; by.dealt += amt; m.hp -= amt; m.hurt = .06; if (by.me) this.on.hit?.(amt, crit, m);
+    if (!m.alive || this.over) return; if (by.bot && this.boss.team === 0) amt *= .85; const crit = how === 'hit' && this.hitPart === 'core'; if (crit) amt *= 2; if (how === 'hit') m.partHit?.(this.hitPart, amt * (by.siege ? 2 : 1), by); if (by.siege && how === 'hit') amt *= 2; by.dealt += amt; m.hp -= amt; m.hurt = .06; if (by.me) this.on.hit?.(amt, crit, m);
     if (m.hp <= 0) { m.hp = 0; m.alive = false; if (by.kills !== undefined) by.kills++; this.on.kill?.(m, by); S.play('g-boombig', null, 1, .5); this.finishBoss(true); }
   }
   hurt(m, amt, by, at, how) {

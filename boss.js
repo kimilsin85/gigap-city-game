@@ -46,17 +46,25 @@ export class Boss {
     this.hp = this.cls.hp = team ? 3400 * size - 800 : 2500 + 2900 * size; // AI끼리 붙여 승률이 반반 가까이 되도록 맞춘 값
     this.alive = true; this.safe = 0; this.s = 0; this.pos = routeAt(0, V()); this.vel = V(); this.yaw = -Math.PI / 2; this.pitch = 0; this.body = V(); this.eye = V(); this.spot = 99; this.hurt = 0; this.stall = 0; this.stage = 3; this.fall = 0; this.ai = {};
     this.tC = 5; this.tM = 9; this.tG = 2; this.gA = 0; this.turn = 0; this.kick = 0; this.sway = 0; this.q = 0;
-    const G = parts(), m = this.mat = mat.clone(), O = k => { const o = new THREE.Mesh(G[k], m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; return o; };
-    this.root = new THREE.Group(); this.hull = O('body'); this.core = O('core'); this.core.position.set(0, 3.7, 3); this.turret = O('turret'); this.turret.position.set(0, 3.1, -1.6); this.gun = O('gun'); this.gun.position.set(0, 1, -.8); this.turret.add(this.gun); this.belly = O('belly'); this.belly.position.set(0, -3, -3.4); this.hull.add(this.core, this.turret, this.belly); this.root.add(this.hull);
-    this.legs = REST.map((r, i) => { const l = { th: O('thigh'), sh: O('shin'), ft: O('foot'), p: V(), from: V(), to: V(), t: 1, knee: V(), hip: V(), g: i === 0 || i === 3 ? 0 : 1 }; l.th.matrixAutoUpdate = l.sh.matrixAutoUpdate = false; this.root.add(l.th, l.sh, l.ft); return l; });
-    this.legs.forEach((l, i) => this.rest(i, l.p)); this.G = G; scene.add(this.root); this.pose(0);
+    this.root = new THREE.Group(); const m = this.mat = mat.clone(); this.build(m); scene.add(this.root); this.pose(0);
     // 패턴: 도로 레이저, 바닥 예고 포격. 바닥 표시는 붉은 띠와 원으로 보여 준다
     this.tP = 14; this.np = 0; this.pat = null; this.rage = 0; m.emissive.setRGB(0, 0, 0); m.emissiveMap = m.map;
     const red = o => new THREE.MeshBasicMaterial({ color: o.c, transparent: true, opacity: o.o, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    this.strip = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3)), red({ c: new THREE.Color(1, .05, .02), o: .5 })); const ix = []; for (let i = 0; i < SEG; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.strip.geometry.setIndex(ix); this.strip.frustumCulled = false; this.strip.visible = false; scene.add(this.strip);
+    this.strip = this.band(red({ c: new THREE.Color(1, .05, .02), o: .5 }), scene);
     this.ringM = red({ c: new THREE.Color(1, .16, .06), o: .9 }); this.fillM = red({ c: new THREE.Color(1, .04, .02), o: .4 }); const RG = new THREE.RingGeometry(.9, 1, 40).rotateX(-Math.PI / 2), FG = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
     this.ring = new THREE.InstancedMesh(RG, this.ringM, 12); this.disc = new THREE.InstancedMesh(FG, this.fillM, 12); for (const o of [this.ring, this.disc]) { o.count = 0; o.frustumCulled = false; scene.add(o); }
   }
+  build(m) {
+    const G = parts(), O = k => { const o = new THREE.Mesh(G[k], m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; return o; };
+    this.hull = O('body'); this.core = O('core'); this.core.position.set(0, 3.7, 3); this.turret = O('turret'); this.turret.position.set(0, 3.1, -1.6); this.gun = O('gun'); this.gun.position.set(0, 1, -.8); this.turret.add(this.gun); this.belly = O('belly'); this.belly.position.set(0, -3, -3.4); this.hull.add(this.core, this.turret, this.belly); this.root.add(this.hull);
+    this.legs = REST.map((r, i) => { const l = { th: O('thigh'), sh: O('shin'), ft: O('foot'), p: V(), from: V(), to: V(), t: 1, knee: V(), hip: V(), g: i === 0 || i === 3 ? 0 : 1 }; l.th.matrixAutoUpdate = l.sh.matrixAutoUpdate = false; this.root.add(l.th, l.sh, l.ft); return l; });
+    this.legs.forEach((l, i) => this.rest(i, l.p)); this.G = G;
+  }
+  // 길 모양의 붉은 띠
+  band(mat, scene) {
+    const o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3)), mat), ix = []; for (let i = 0; i < SEG; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); o.geometry.setIndex(ix); o.frustumCulled = false; o.visible = false; scene.add(o); return o;
+  }
+  lay(strip, L) { const A = strip.geometry.attributes.position; for (let i = 0; i <= SEG; i++) { const p = L[Math.max(0, i - 1)], q = L[Math.min(SEG, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l * LW, nz = (q[0] - p[0]) / l * LW; A.setXYZ(i * 2, L[i][0] + nx, .12, L[i][1] + nz); A.setXYZ(i * 2 + 1, L[i][0] - nx, .12, L[i][1] - nz); } A.needsUpdate = true; }
   dispose() { for (const o of [this.root, this.strip, this.ring, this.disc]) o.removeFromParent(); for (const o of [this.strip, this.ring, this.disc]) { o.geometry.dispose(); o.material.dispose(); } this.B.drones = this.B.drones.filter(o => o.owner !== this); for (const k in this.G) this.G[k].dispose(); this.mat.dispose(); }
   rest(i, o) { const r = REST[i], s = Math.sin(this.yaw), k = Math.cos(this.yaw), z = -r[1]; return o.set(this.pos.x + r[0] * k + z * s, 0, this.pos.z - r[0] * s + z * k); }
   update(dt) {
@@ -90,18 +98,20 @@ export class Boss {
   foes() { return this.B.mechs.filter(m => m.alive && m.team !== this.team); }
   pattern(dt) {
     const B = this.B, fx = B.fx; this.strip.visible = false; this.ring.count = this.disc.count = 0; if (!this.alive || B.over) return; const P = this.pat;
-    if (!P) { if (this.stall > 0) return; this.tP -= dt * (1 + this.rage * .6); if (this.tP <= 0) { this.tP = 15; const E = this.foes().filter(m => m.pos.distanceTo(this.pos) < 105); if (!E.length) { this.tP = 2; return; } this.np++ % 2 ? this.startBomb(E) : this.startLaser(E); this.launch(3 + Math.floor(B.mechs.length / 16)); } return; }
-    P.t += dt; if (P.k === 'laser') this.laser(P, dt); else this.bomb(P, dt);
+    if (!P) { if (this.stall > 0) return; this.tP -= dt * (1 + this.rage * .6); if (this.tP <= 0) { this.tP = 15; const E = this.foes().filter(m => m.pos.distanceTo(this.pos) < 105); if (!E.length) { this.tP = 2; return; } this.next(E); } return; }
+    P.t += dt; this.run(P, dt);
   }
+  next(E) { this.np++ % 2 ? this.startBomb(E) : this.startLaser(E); this.launch(3 + Math.floor(this.B.mechs.length / 16)); }
+  run(P, dt) { if (P.k === 'laser') this.laser(P, dt); else this.bomb(P, dt); }
   // 도로 레이저: 3초 동안 바닥에 길을 보여 준 뒤, 가까운 곳에서 먼 곳으로 지그재그로 쓸고 간다
   startLaser(E) {
     const t = E.reduce((u, m) => (m.pos.distanceTo(this.pos) < u.pos.distanceTo(this.pos) ? m : u)), f = (t.pos.x - this.pos.x) * -Math.sin(this.yaw) + (t.pos.z - this.pos.z) * -Math.cos(this.yaw) >= 0 ? 1 : -1, L = [], sd = Math.random() < .5 ? 1 : -1; let px = 0, pz = 0;
     for (let i = 0; i <= SEG; i++) { const s = this.s + f * (15 + i / SEG * 68); routeAt(s, a); if (s < 0) a.x += s; if (s > TOTAL) a.x += s - TOTAL; L.push([a.x, a.z + Math.sin(i / SEG * 9.4) * 7.5 * sd]); }
-    this.pat = { k: 'laser', t: 0, L, f }; const A = this.strip.geometry.attributes.position; for (let i = 0; i <= SEG; i++) { const p = L[Math.max(0, i - 1)], q = L[Math.min(SEG, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l * LW, nz = (q[0] - p[0]) / l * LW; A.setXYZ(i * 2, L[i][0] + nx, .12, L[i][1] + nz); A.setXYZ(i * 2 + 1, L[i][0] - nx, .12, L[i][1] - nz); } A.needsUpdate = true;
+    this.pat = { k: 'laser', t: 0, L, f }; this.lay(this.strip, L);
     S.charge(this.pos, CH); S.siren(); this.B.on.pattern?.(this, 'laser');
   }
-  laser(P, dt) {
-    const B = this.B, fx = B.fx, f = P.f; b.set(0, f > 0 ? .5 : 0, f > 0 ? -8.9 : 8.4).applyMatrix4(this.hull.matrixWorld); this.strip.visible = P.t < CH + SW; this.strip.material.opacity = P.t < CH ? .16 + .34 * (.5 + .5 * Math.sin(P.t * (6 + P.t * 5))) : .3;
+  laser(P, dt, strip = this.strip, src) {
+    const B = this.B, fx = B.fx, f = P.f; src ? b.copy(src) : b.set(0, f > 0 ? .5 : 0, f > 0 ? -8.9 : 8.4).applyMatrix4(this.hull.matrixWorld); strip.visible = P.t < CH + SW; strip.material.opacity = P.t < CH ? .16 + .34 * (.5 + .5 * Math.sin(P.t * (6 + P.t * 5))) : .3;
     if (P.t < CH) { const k = P.t / CH; if (Math.random() < dt * 60) { d.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); const r = rand(3, 6); fx.add(b.x + d.x * r, b.y + d.y * r, b.z + d.z * r, -d.x * r * 2.4, -d.y * r * 2.4, -d.z * r * 2.4, .4, .1, .4, 6, 1.4, .3, 1, 1, 1); } fx.add(b.x, b.y, b.z, 0, 0, 0, .05, 1 + k * 4, 1 + k * 4, 5, 1.2, .3, k, 1, 1); a.set(P.L[0][0], .1, P.L[0][1]).sub(b); const l = a.length(); fx.beam(b, a.divideScalar(l), l, RED, .05 + k * .05, .05); return; }
     const u = (P.t - CH) / SW; if (u >= 1) { this.pat = null; return; } const x = u * SEG, i = Math.min(SEG - 1, x | 0), p = P.L[i], q = P.L[i + 1], w = x - i; if (!P.go) { P.go = 1; S.play('g-boombig', this.pos, 1, 1.5); S.rail(this.pos); this.kick = .4; }
     a.set(p[0] + (q[0] - p[0]) * w, .1, p[1] + (q[1] - p[1]) * w); d.subVectors(a, b); const full = d.length(); d.divideScalar(full); const l = Math.min(full, ray(b, d, full + 1)); e2.copy(b).addScaledVector(d, l); // 차, 건물, 고가 기둥 뒤는 안전하다
@@ -118,8 +128,12 @@ export class Boss {
     const B = this.B, fx = B.fx; let n = 0, left = 0;
     for (const o of P.L) { if (o.done) continue; left++; const k = P.t / o.t; M.makeScale(BR, 1, BR).setPosition(o.x, o.y + .14, o.z); this.ring.setMatrixAt(n, M); const r = BR * Math.min(1, k); M.makeScale(r, 1, r).setPosition(o.x, o.y + .12, o.z); this.disc.setMatrixAt(n++, M);
       if (o.t - P.t < .55 && !o.s) { o.s = 1; S.incoming(o); } if (o.t - P.t < .5) { const h = (o.t - P.t) * 110; a.set(o.x, o.y + h, o.z); fx.flame(a, UP, 7, .8, 1.6, .6, .2); fx.add(a.x, a.y, a.z, 0, 0, 0, .06, 1.6, 1.2, 6, 2.6, .8, 1, 1, 1); }
-      if (P.t >= o.t) { o.done = 1; fx.boom(o.x, o.y + .5, o.z, 1.35); fx.mark(o.x, o.y, o.z, UP, 9); S.play('g-boom', o, 1, .6, .02); for (const m of B.mechs) if (m.alive && m.team !== this.team && Math.abs(m.pos.y - o.y) < 5) { const q = Math.hypot(m.pos.x - o.x, m.pos.z - o.z); if (q < BR + m.cls.r * .4) { B.center(m, a); B.hurt(m, 70 * (1 - q / BR * .45), this, a, 'splash'); } } const me = B.me; if (me?.alive) { const q = Math.hypot(me.pos.x - o.x, me.pos.z - o.z); if (q < 35) me.shake = Math.max(me.shake, .9 * (1 - q / 35)); } } }
+      if (P.t >= o.t) { o.done = 1; this.burst(o); } }
     this.ring.count = this.disc.count = n; if (n) this.ring.instanceMatrix.needsUpdate = this.disc.instanceMatrix.needsUpdate = true; this.ringM.opacity = .6 + .35 * Math.sin(P.t * 16); if (!left) this.pat = null;
+  }
+  // 붉은 원 하나가 터진다
+  burst(o) {
+    const B = this.B, fx = B.fx; fx.boom(o.x, o.y + .5, o.z, 1.35); fx.mark(o.x, o.y, o.z, UP, 9); S.play('g-boom', o, 1, .6, .02); for (const m of B.mechs) if (m.alive && m.team !== this.team && Math.abs(m.pos.y - o.y) < 5) { const q = Math.hypot(m.pos.x - o.x, m.pos.z - o.z); if (q < BR + m.cls.r * .4) { B.center(m, a); B.hurt(m, 70 * (1 - q / BR * .45), this, a, 'splash'); } } const me = B.me; if (me?.alive) { const q = Math.hypot(me.pos.x - o.x, me.pos.z - o.z); if (q < 35) me.shake = Math.max(me.shake, .9 * (1 - q / 35)); }
   }
   // AI가 피할 방향. 위험하지 않으면 없다
   danger(m) {
@@ -154,4 +168,4 @@ export class Boss {
   // 점에서 가장 가까운 몸통·다리까지의 거리
   dist(p) { a.copy(p).applyMatrix4(this.inv); let r = Math.hypot(Math.max(0, Math.abs(a.x) - 4.4), Math.max(0, Math.abs(a.y) - 2.7), Math.max(0, Math.abs(a.z) - 7.6)); for (const l of this.legs) { u.subVectors(l.p, l.knee); const k = clamp(b.subVectors(p, l.knee).dot(u) / u.lengthSq(), 0, 1); r = Math.min(r, b.copy(l.knee).addScaledVector(u, k).distanceTo(p) - 1.2); } return Math.max(0, r); }
 }
-const e2 = V(), RED = new THREE.Color(6, .9, .3), WHITE = new THREE.Color(9, 6, 4), SEG = 48, LW = 3.4, CH = 3, SW = 2.8, BR = 6.5;
+export const e2 = V(), RED = new THREE.Color(6, .9, .3), WHITE = new THREE.Color(9, 6, 4), SEG = 48, LW = 3.4, CH = 3, SW = 2.8, BR = 6.5;
