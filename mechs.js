@@ -1,5 +1,6 @@
 // 기체 7종: 능력치, 모양, 움직임
 import { NEO, neo } from './neo.js';
+import { FALCON } from './detail.js';
 import { SIZE, DOCK, FAN } from './proxy.js';
 import * as THREE from 'three';
 import { Builder } from './geo.js';
@@ -63,9 +64,11 @@ export const CLASSES = [
 ];
 
 // 부품별 원점: torso=허리, arm=어깨, thigh=고관절, shin=무릎, foot=발목. 앞은 -z. 모양은 neo.js
-function build(cls, t) {
+// 글리치: 가까이서는 디테일을 올린 모습(detail.js), 멀리서는 가벼운 옛 모습
+const LITE = { falcon: NEO.falcon }; NEO.falcon = FALCON;
+function build(cls, t, S = NEO[cls]) {
   const P = neo(t), L = CLASSES.find(c => c.id === cls).legs, out = {};
-  for (const k in NEO[cls]) { const b = new Builder(.3); b.hull = true; NEO[cls][k](b, P, L); out[k] = b.geometry(); if (k === 'drone' || k === 'blade') out[k].scale(SIZE, SIZE, SIZE); }
+  for (const k in S) { const b = new Builder(.3); b.hull = true; S[k](b, P, L); out[k] = b.geometry(); if (k === 'drone' || k === 'blade') out[k].scale(SIZE, SIZE, SIZE); }
   return out;
 }
 
@@ -80,18 +83,18 @@ export const SUBMUZ = { falcon: [-.3, .7, -1.1], bear: [1.35, 2.6, -.9], heron: 
 
 // 같은 부품끼리 한 번에 그린다. 기체가 32대여도 그리기 횟수가 늘지 않는다
 export class MechRenderer {
-  constructor(scene, material) {
-    this.geo = {}; this.inst = {};
-    for (const c of CLASSES) for (const t of [0, 1]) {
-      const g = this.geo[c.id + t] = build(c.id, t);
+  constructor(scene, material, fine = {}) {
+    this.geo = {}; this.inst = {}; this.fine = fine; this.far = 34;
+    for (const [id, src, mat] of CLASSES.flatMap(c => [[c.id, NEO[c.id], fine[c.id] || material], ...(LITE[c.id] ? [[c.id + '~', LITE[c.id], material]] : [])])) for (const t of [0, 1]) {
+      const g = this.geo[id + t] = build(id.replace('~', ''), t, src);
       for (const p of PARTS) {
         if (!g[p]) continue;
         const n = p === 'thigh' || p === 'shin' || p === 'foot' ? 140 : 40;
-        const m = new THREE.InstancedMesh(g[p], material, n);
+        const m = new THREE.InstancedMesh(g[p], mat, n);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
         m.count = 0; m.cap = n; m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
-        scene.add(m); this.inst[c.id + t + p] = m;
+        scene.add(m); this.inst[id + t + p] = m;
       }
     }
   }
@@ -174,8 +177,8 @@ export class Rig {
     }
     this.root.updateMatrixWorld(true);
   }
-  draw(R, team, k, r) {
-    const c = this.cls.id;
+  draw(R, team, k, r, far) {
+    const c = far && LITE[this.cls.id] ? this.cls.id + '~' : this.cls.id;
     R.push(c, team, 'hips', this.hips.matrixWorld, k, r); R.push(c, team, 'torso', this.torso.matrixWorld, k, r);
     R.push(c, team, 'armR', this.armR.matrixWorld, k, r); R.push(c, team, 'armL', this.armL.matrixWorld, k, r); if (this.shR) { R.push(c, team, 'shR', this.shR.matrixWorld, k, r); R.push(c, team, 'shL', this.shL.matrixWorld, k, r); } if (this.tool) R.push(c, team, 'tool', this.tool.matrixWorld, k, r); if (this.dr && this.dock) { R.push(c, team, 'drone', this.dr.matrixWorld, k, r); for (const f of this.fans) R.push(c, team, 'blade', f.matrixWorld, k, r); }
     for (const g of this.legs) { R.push(c, team, 'thigh', g.th.matrixWorld, k, r); R.push(c, team, 'shin', g.sh.matrixWorld, k, r); R.push(c, team, 'foot', g.ft.matrixWorld, k, r); }
