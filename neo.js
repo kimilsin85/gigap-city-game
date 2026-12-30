@@ -205,3 +205,4 @@ export const NEO = {
   },
 };
 export const neo = t => PAL[t];
+export { jet, barrel };

@@ -6,6 +6,7 @@ import { stormAt } from './mars.js';
 import { Boss, routeAt, TOTAL } from './boss.js';
 import { Asura } from './asura.js';
 import { bulletOf } from './fx.js';
+import * as Nest from './nest.js';
 import { Drones } from './drones.js';
 import { Dents } from './dents.js';
 import { Waves, CAP } from './wave.js';
@@ -18,7 +19,7 @@ const NAMES = ['까치', '번개', '돌쇠', '보라매', '여울', '한울', '�
 const LV = [ // 난이도: 조준 오차, 회전 속도, 반응 시간, 피해 배율
   { err: .085, turn: 1.7, react: 1.0, dmg: .45 }, { err: .05, turn: 2.4, react: .6, dmg: .7 }, { err: .026, turn: 3.4, react: .32, dmg: 1 },
 ];
-const SHOVE = { falcon: 31, bear: 20, heron: 29, rhino: 23, otter: 28, turtle: 18 }; // 들이받혔을 때 밀리는 세기. 무거울수록 덜 밀린다
+const SHOVE = { falcon: 31, bear: 20, heron: 29, rhino: 23, otter: 28, turtle: 18, proxy: 19 }; // 들이받혔을 때 밀리는 세기. 무거울수록 덜 밀린다
 const MISSILE = new THREE.Color('#c9c6bd');
 
 const hM = new THREE.Matrix4(), hO = new THREE.Vector3(), hD = new THREE.Vector3(), hP = new THREE.Vector3();
@@ -33,7 +34,7 @@ export class Battle {
     this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.fx.di = this.fx.dec.count = 0;
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new (who === 'asura' ? Asura : Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
     this.mechs.length = this.shots.length = this.debris.length = 0; this.score = [0, 0]; this.level = level; this.left = limit; this.goal = goal; this.over = false; this.time = 0;
-    const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1];
+    const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1]; mix[Math.random() < .5 ? 2 : 4] = 6; // 한 자리는 드론형이 맡는다
     for (let i = 0; i < (range ? COUNT : wave ? size + CAP : size * 2); i++) {
       const t = range ? this.range.team(i) : wave ? +(i >= size) : i % 2, me = i === 0, k = wave ? (t ? i - size : i) : Math.floor(i / 2), m = {
         id: i, team: t, name: me ? '나' : nm[i % nm.length], bot: !me || auto, me, next: me ? cls : mix[k % 8], pos: V(), vel: V(), eye: V(), dir: V(), kills: 0, deaths: 0, dealt: 0, fixed: 0,
@@ -44,7 +45,7 @@ export class Battle {
     this.me = this.mechs[0];
   }
   spawn(m) {
-    m.dr = m.dn = m.last = m.dents = null; let cl = CLASSES[m.next]; const Z = m.mod?.size || 1; if (m.mod) cl = { ...cl, hp: Math.round(cl.hp * m.mod.hp), r: cl.r * Z, h: cl.h * Z, eye: cl.eye * Z, name: m.mod.name || cl.name }; m.cls = cl; const s = m.team ? 1 : -1, n = m.slot; m.rig = new Rig(cl); m.rig.root.scale.setScalar(Z);
+    if (m.dro) m.dro.alive = false; Nest.reset(m); m.dr = m.dn = m.last = m.dents = null; let cl = CLASSES[m.next]; const Z = m.mod?.size || 1; if (m.mod) cl = { ...cl, hp: Math.round(cl.hp * m.mod.hp), r: cl.r * Z, h: cl.h * Z, eye: cl.eye * Z, name: m.mod.name || cl.name }; m.cls = cl; const s = m.team ? 1 : -1, n = m.slot; m.rig = new Rig(cl); m.rig.root.scale.setScalar(Z);
     m.pos.set(s * (73 + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
     if (this.range) this.range.spawn(m); else if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
     Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, rc: 0, rq: 0, rn: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
@@ -58,10 +59,11 @@ export class Battle {
     m.yaw = Math.atan2(-(B.pos.x - m.pos.x), -(B.pos.z - m.pos.z)); if (esc) m.yaw = -Math.PI / 2;
   }
   finishBoss(killed) { if (this.over) return; if (this.wave) { if (!killed) this.boss.s = TOTAL - .1; return; } this.over = true; this.killed = killed; this.won = (this.boss.team === 0) !== killed; this.on.end?.(); }
-  foes(m) { if (this.wave) { const L = this.soft(); return this.boss?.alive && !m.team ? [...L, this.boss] : L; } return this.boss?.alive && this.boss.team !== m.team ? [...this.mechs, ...this.drones, this.boss] : this.mechs; }
+  foes(m) { if (this.wave) { const L = this.soft(); return this.boss?.alive && !m.team ? [...L, this.boss] : L; } return this.boss?.alive && this.boss.team !== m.team ? [...this.mechs, ...this.drones, this.boss] : this.drones.some(o => o.big) ? this.soft() : this.mechs; }
   soft() { return this.drones.length ? [...this.mechs, ...this.drones] : this.mechs; } // 폭발과 불길이 닿는 대상
-  hurtDrone(m, amt, by) { if (!m.alive || this.over) return; m.hp -= amt; m.hurt = .12; if (by.dealt !== undefined) by.dealt += amt; if (by.me) this.on.hit?.(amt, false, m); if (m.hp <= 0) { m.alive = false; this.fx.boom(m.pos.x, m.pos.y + .5, m.pos.z, .9); S.dronePop(m.pos, by.me ? 1.35 : 1); if (by.me) this.on.kill?.(m, by); } }
-  center(m, o) { if (m.boss) return o.copy(m.body); return o.copy(m.pos).setY(m.pos.y + m.cls.h * .58); }
+  hurtDrone(m, amt, by) { if (!m.alive || this.over) return; const mine = m.big && m.owner.pilot === m; if (mine && by.bot) amt *= LV[this.level].dmg; m.hp -= amt; m.hurt = .12; if (mine) { m.owner.shake = Math.min(1, m.owner.shake + amt / 60); this.on.hurt?.(amt, this.src || by, m); } if (by.dealt !== undefined) by.dealt += amt; if (by.me) this.on.hit?.(amt, false, m); if (m.hp <= 0 && m.big) { Nest.lost(this, m, 'shot'); if (by.me) this.on.kill?.(m, by); return; } if (m.hp <= 0) { m.alive = false; this.fx.boom(m.pos.x, m.pos.y + .5, m.pos.z, .9); S.dronePop(m.pos, by.me ? 1.35 : 1); if (by.me) this.on.kill?.(m, by); } }
+  center(m, o) { if (m.boss) return o.copy(m.body); return o.copy(m.pos).setY(m.pos.y + this.tall(m) * .58); }
+  tall(m) { return m.cls.nest ? m.cls.h - (m.dock ? 0 : 1.4) - m.sg * .8 : m.cls.h; } // 드론을 떼고 엎드리면 낮아진다
   fwd(yaw, pitch, o) { const k = Math.cos(pitch); return o.set(-Math.sin(yaw) * k, Math.sin(pitch), -Math.cos(yaw) * k); }
 
   update(dt) {
@@ -87,6 +89,7 @@ export class Battle {
   }
   move(m, dt) {
     if (m.cls.siege) { const k = m.ctl; m.sg = clamp(m.sg + (m.siege ? dt : -dt) / .8, 0, 1); if (m.siege && m.me && !m.bot && k.jump) this.setSiege(m, false); if (m.siege) k.mx = k.mz = k.boost = k.jump = 0; }
+    if (m.cls.nest) { const k = m.ctl; if (!m.dro) { if (m.drT > 0 && (m.drT -= dt) <= 0) { m.dock = true; m.dhp = Nest.DRONE.hp; S.clang(m.me ? null : m.pos, .5); if (m.me) this.on.nest?.('ready'); } m.dhp = Math.min(Nest.DRONE.hp, m.dhp + 22 * dt); } if (m.pilot && !m.bot) m.low = true; m.sg = clamp(m.sg + (m.low ? dt : -dt) / .5, 0, 1); if (m.low) k.mx = k.mz = k.boost = k.jump = 0; }
     const k = m.ctl, L = m.cls, sn = Math.sin(m.yaw), cs = Math.cos(m.yaw); let wx = k.mx * cs + k.mz * sn, wz = -k.mx * sn + k.mz * cs; const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
     m.boostWait -= dt; const was = m.boosting, can = L.boostMax && m.boost > (was ? 0 : 12);
     if (L.dash) this.dash(m, k, wx, wz, wl, dt); // 번아웃: 누를 때마다 한 번씩 치고 나간다
@@ -167,7 +170,7 @@ export class Battle {
     for (const m of this.soft()) {
       if (!m.alive || m.team === team || m === me) continue; const ox = o.x - m.pos.x, oz = o.z - m.pos.z, A = dir.x * dir.x + dir.z * dir.z; if (A < 1e-6) continue;
       const B = ox * dir.x + oz * dir.z; if (m.rig) { const w = this.hitParts(m, o, dir, t, ox * ox + oz * oz - B * B / A, B, A); if (w < t) { t = w; best = m; } }
-      const r = m.cls.r * .92, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (q < 0) continue; const s = (-B - Math.sqrt(q)) / A; if (s < 0 && C > 0 || s >= t) continue; const u = Math.max(0, s), y = o.y + dir.y * u - m.pos.y; if (y < .1 || y > m.cls.h) continue; t = u; best = m;
+      const r = m.cls.r * .92, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (q < 0) continue; const s = (-B - Math.sqrt(q)) / A; if (s < 0 && C > 0 || s >= t) continue; const u = Math.max(0, s), y = o.y + dir.y * u - m.pos.y; if (y < .1 || y > this.tall(m)) continue; t = u; best = m;
     }
     this.hitPart = null; const X = this.boss; if (X?.alive && X.team !== team && X !== me && X.ray(o, dir, t)) { t = X.hitT; best = X; this.hitPart = X.part; }
     this.hitT = t; return best;
@@ -189,18 +192,18 @@ export class Battle {
     if (m.boss) return this.hurtBoss(m, amt, by, how); if (m.drone) return by && this.hurtDrone(m, amt, by);
     if (!m.alive || m.safe > 0 || this.over) return; let crit = false; if (by?.pw) amt *= by.pw;
     if (by) {
-      if (by.bot && !m.bot) amt *= LV[this.level].dmg; const dx = m.pos.x - by.pos.x, dz = m.pos.z - by.pos.z, l = Math.hypot(dx, dz) || 1, f = (-Math.sin(m.yaw) * dx - Math.cos(m.yaw) * dz) / l;
+      if (by.bot && !m.bot) amt *= LV[this.level].dmg; const sr = this.src || by, dx = m.pos.x - sr.pos.x, dz = m.pos.z - sr.pos.z, l = Math.hypot(dx, dz) || 1, f = (-Math.sin(m.yaw) * dx - Math.cos(m.yaw) * dz) / l;
       if (m.gd > .65 && f < .55) { amt *= f < -.45 ? .1 : .5; /* 방패: 앞 90%, 옆 50%. 뒤는 그대로 */ if (at) this.fx.spark(at.x, at.y, at.z, UP, 4, 1); S.clang(m.me ? null : m.pos, .35); }
       else if (how !== 'splash' && f > .55) { amt *= 1.5; crit = true; }
-      if (crit && at && by.me) { this.fx.spark(at.x, at.y, at.z, UP, 9, 1); this.fx.add(at.x, at.y, at.z, 0, 0, 0, .16, .6, 2.6, 5, 2.2, .5, .9, 3, 1); } by.dealt += Math.min(amt, m.hp); m.last = by; m.spot = 3; if (m.ai.tgt !== by && m.bot && (!m.ai.tgt || Math.random() < .2)) { m.ai.tgt = by.boss && m.ai.tgt ? m.ai.tgt : by; m.ai.see = LV[this.level].react * .5; }
-      if (by.me) this.on.hit?.(amt, crit, m); if (m.me) this.on.hurt?.(amt, by);
+      if (crit && at && by.me) { this.fx.spark(at.x, at.y, at.z, UP, 9, 1); this.fx.add(at.x, at.y, at.z, 0, 0, 0, .16, .6, 2.6, 5, 2.2, .5, .9, 3, 1); } by.dealt += Math.min(amt, m.hp); m.last = sr; m.spot = 3; if (m.ai.tgt !== sr && m.bot && (!m.ai.tgt || Math.random() < .2)) { m.ai.tgt = by.boss && m.ai.tgt ? m.ai.tgt : sr; m.ai.see = LV[this.level].react * .5; }
+      if (by.me) this.on.hit?.(amt, crit, m); if (m.me) this.on.hurt?.(amt, sr);
     }
     if (m.cls.id === 'bear' && m.still > .5) amt *= .7; if (m.siege && by && Math.sin(m.yaw) * (m.pos.x - by.pos.x) + Math.cos(m.yaw) * (m.pos.z - by.pos.z) > 0) amt *= .7; 
     if (how === 'hit' && by?.cls?.id === 'heron') { m.mark = 5; m.spot = 5; }
-    m.hp -= amt; m.hurt = .12; if (by) { const q = -Math.sin(m.yaw) * (m.pos.x - by.pos.x) - Math.cos(m.yaw) * (m.pos.z - by.pos.z); m.jolt = clamp((m.jolt || 0) + (q > 0 ? -1 : 1) * Math.min(1, amt / 45 + .12), -1.2, 1.2); } if (m.me) m.shake = Math.min(1, m.shake + amt / 60); if (m.hp <= 0) this.die(m, by);
+    m.hp -= amt; m.hurt = .12; if (by) { const sr = this.src || by, q = -Math.sin(m.yaw) * (m.pos.x - sr.pos.x) - Math.cos(m.yaw) * (m.pos.z - sr.pos.z); m.jolt = clamp((m.jolt || 0) + (q > 0 ? -1 : 1) * Math.min(1, amt / 45 + .12), -1.2, 1.2); } if (m.me) m.shake = Math.min(1, m.shake + amt / 60); if (m.hp <= 0) this.die(m, by);
   }
   die(m, by) {
-    m.alive = false; m.hp = 0; m.deaths++; m.wait = m.me ? 3.5 : 5; m.ready = false; m.zoom = m.shield = false; if (by && by !== m) { if (by.cls.id === 'rhino' && by.alive) this.mend(by, by, 90); by.kills++; this.score[by.team]++; } else this.score[1 - m.team]++;
+    m.alive = false; m.hp = 0; m.deaths++; m.wait = m.me ? 3.5 : 5; m.ready = false; m.zoom = m.shield = false; if (m.dro) { const o = m.dro; o.alive = false; m.dro = m.pilot = null; this.fx.boom(o.pos.x, o.pos.y + .8, o.pos.z, 1.2); S.dronePop(o.pos, 1); } m.pilot = null; if (by && by !== m) { if (by.cls.id === 'rhino' && by.alive) this.mend(by, by, 90); by.kills++; this.score[by.team]++; } else this.score[1 - m.team]++;
     this.center(m, a); this.fx.boom(a.x, a.y, a.z, 1.5); S.play('g-boombig', m.me ? null : m.pos, 1, .75); m.rig.root.updateMatrixWorld(true);
     const far = by?.me ? 1.5 : 1; if (by?.me) { // 내가 격파하면 충격파와 파편, 잇따른 폭발을 더한다
       this.fx.add(a.x, a.y, a.z, 0, 0, 0, .45, 2, 17, 4, 2.4, 1.1, .8, 3, 1); this.fx.add(a.x, a.y, a.z, 0, 0, 0, .14, 7, 11, 6, 4.4, 2.6, 1, 2, 1); for (let i = 0; i < 26; i++) this.fx.add(a.x, a.y, a.z, rand(-24, 24), rand(3, 22), rand(-24, 24), rand(.7, 1.3), .22, .05, 6, 2.4, .6, 1, 1, 1, .8, 24);
@@ -216,7 +219,7 @@ export class Battle {
     if (on) return; m.rq = 0; m.rn = Math.max(0, (m.rn || 0) - dt * 25); if (m.rc > 0) { const u = Math.min(m.rc, m.rc * dt * 11 + dt * .02); m.rc -= u; if (!m.bot) m.pitch -= u; }
   }
   weapons(m, dt) {
-    const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; if (m.mgT > 0 && ((m.mgT += dt) > .3 || !k.fire || m.reT > 0 || m.ammo <= 0) && m.mgT > .04) { S.tail(m.mgN, m.me ? null : m.pos, m.me ? m.mgN === 'mc-end' ? .7 : 1 : .6, m.mgT); m.mgT = 0; } /* 연사가 멈추면 총성이 멀리 울린다 */ m.podO -= dt; m.flame = Math.max(0, m.flame - dt); this.recoil(m, k.fire && m.reT <= 0 && m.ammo > 0, dt);
+    const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } if (L.nest) { if (k.sub && !m.subW0) { if (!m.dro) { if (!Nest.launch(this, m) && m.me) this.on.nest?.('wait'); } else Nest.recall(this, m); } m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; if (m.mgT > 0 && ((m.mgT += dt) > .3 || !k.fire || m.reT > 0 || m.ammo <= 0) && m.mgT > .04) { S.tail(m.mgN, m.me ? null : m.pos, m.me ? m.mgN === 'mc-end' ? .7 : 1 : .6, m.mgT); m.mgT = 0; } /* 연사가 멈추면 총성이 멀리 울린다 */ m.podO -= dt; m.flame = Math.max(0, m.flame - dt); this.recoil(m, k.fire && m.reT <= 0 && m.ammo > 0, dt);
     if (m.reT > 0) { m.reT -= dt; if (m.reT <= 0) { m.ammo = M.mag;  } } else if (m.ammo <= 0 || (k.reload && m.ammo < M.mag)) { m.reT = M.reload;  }
     if (L.sub.kind === 'shield') { if (m.bot) m.shield = !!k.sub; else { if (k.sub && !m.subW0) { m.shield = !m.shield; if (m.me && !m.shield) S.servo(.16, -1); } m.subW0 = k.sub; } // 사람은 한 번 눌러 켜고 다시 눌러 끈다
       const w = m.gd, sh = m.shield && !(k.fire && m.reT <= 0 && m.ammo > 0) && m.flame <= 0 && m.podO <= 0; m.gd = clamp(w + (sh ? dt : -dt) / .18, 0, 1); if (m.me && w <= .65 && m.gd > .65) S.clang(null, .3); } // 방패: 다 모였을 때만 막고, 쏘면 열린다
@@ -318,7 +321,7 @@ export class Battle {
     const A = m.ai, k = m.ctl, L = LV[this.level], me = m.cls, P = m.pos; A.t -= dt; A.sideT -= dt;
     if (A.t <= 0) {
       A.t = .16 + Math.random() * .08; let best = null, q = 1e9;
-      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.drone ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
+      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team) continue; if (t.low && t.pos.distanceTo(P) > 30) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
       if (best) { if (best !== A.tgt) { A.see = L.react * rand(.6, 1.4); A.tgt = best; } A.vis = 1; best.spot = Math.max(best.spot, .5); A.px = best.pos.x; A.pz = best.pos.z; } else { A.vis = 0; if (A.tgt && !A.tgt.alive) A.tgt = null; }
       A.low = m.hp < me.hp * (A.low ? .85 : .3) && this.level > 0 && !(this.wave && m.team);
       if (Math.hypot(P.x - A.lx, P.z - A.lz) < .5) { if (++A.stuck > 6) { A.path = null; A.stuck = 0; A.hop = .5; A.side *= -1; } } else A.stuck = 0; A.lx = P.x; A.lz = P.z; A.re = (A.re || 0) - 1;
@@ -330,7 +333,7 @@ export class Battle {
         if (!A.hold) { A.path = findPath(P.x, P.z, x, z, P.y, yy); A.i = 1; A.re = this.boss ? 30 : A.tgt ? 9 : this.wave ? 14 : 22; } A.hold = 0;
       }
     }
-    k.jump = 0; k.boost = 0; k.fire = 0; k.sub = 0; k.pod = 0; k.reload = 0; let gx = 0, gz = 0; const T = A.vis && A.tgt?.alive ? A.tgt : null, r = T ? (T.boss ? T.dist(m.eye) + 5 : T.pos.distanceTo(P)) : 0, leash = this.boss?.alive && m.team === this.boss.team && this.boss.pos.distanceTo(P) > 40, want = { falcon: 30, bear: 36, heron: 72, rhino: 7, otter: 24, turtle: 50 }[me.id];
+    k.jump = 0; k.boost = 0; k.fire = 0; k.sub = 0; k.pod = 0; k.reload = 0; let gx = 0, gz = 0; const T = A.vis && A.tgt?.alive ? A.tgt : null, r = T ? (T.boss ? T.dist(m.eye) + 5 : T.pos.distanceTo(P)) : 0, leash = this.boss?.alive && m.team === this.boss.team && this.boss.pos.distanceTo(P) > 40, want = { falcon: 30, bear: 36, heron: 72, rhino: 7, otter: 24, turtle: 50, proxy: 48 }[me.id];
     const follow = () => { const p = A.path; if (!p || A.i >= p.length) { A.path = null; return; } cellPos(p[A.i], a); let x = a.x - P.x, z = a.z - P.z, l = Math.hypot(x, z); if (l < 1.7) { A.i++; } gx = x / (l || 1); gz = z / (l || 1); if (!T && p.length - A.i > 9 && m.boost > me.boostMax * .5) A.dash = 1; if (m.boost < me.boostMax * .15) A.dash = 0; if (A.dash) k.boost = 1; };
     if (T && !A.low && !leash && r < want * 1.35 && !(P.y > 3 && A.path)) {
       if (A.sideT <= 0) { A.sideT = rand(.8, 2.4); A.side = Math.random() < .5 ? 1 : -1; A.dash = Math.random() < .35 ? 1 : 0; }
@@ -353,6 +356,7 @@ export class Battle {
     // 바닥 예고를 보면 피한다. 난이도가 높을수록 빨리 알아챈다
     const dg = this.boss?.danger(m); if (dg) { A.dg = (A.dg || 0) + dt; if (A.dg > L.react * 1.3) { gx = dg[0]; gz = dg[1]; if (m.siege) this.setSiege(m, false); if (!me.lift && me.id !== 'turtle' && m.boost > 15) k.boost = 1; } } else A.dg = 0;
     const sn = Math.sin(m.yaw), cs = Math.cos(m.yaw); k.mx = gx * cs - gz * sn; k.mz = gx * sn + gz * cs;
+    if (me.nest) { if (!m.dro && m.drT <= 0 && T && r < 80 && m.ground && m.safe <= 0 && !dg && Math.random() < dt * 1.5) k.sub = m.subW0 ? 0 : 1; if (m.dro) m.low = !dg && !m.dro.home; }
   }
 
   bossGoal(m) {
@@ -364,6 +368,7 @@ export class Battle {
   draw(cam, frustum, hideMe) {
     const R = this.R, X = this.dents; R.begin(); X.begin(cam.position); if (this.boss) X.push(this.boss.dents); let n = 0; this.fx.blob.count = 0; const sp = this._sp ||= new THREE.Sphere();
     for (const m of this.mechs) { if (!m.alive || (m.me && hideMe && !this.castMe)) continue; sp.center.copy(m.pos); sp.center.y += 2.5; sp.radius = 7; if (!R.all && !frustum.intersectsSphere(sp)) continue; const bl = m.safe > 0 ? .25 * (1 + Math.sin(this.time * 14)) : 0; m.rig.draw(R, m.team, 1 + bl, m.hurt > 0 ? .9 : 0); X.push(m.dents); if (n < 40) this.fx.shade(n++, m.pos.x, Math.max(groundAt(m.pos.x, m.pos.z, m.pos.y), 0), m.pos.z, m.cls.r * 3.1); }
+    for (const o of this.drones) if (o.big && o.alive && !(o === this.me.pilot && this.pilotFP)) { Nest.draw(this, o); if (n < 40) this.fx.shade(n++, o.pos.x, groundAt(o.pos.x, o.pos.z, o.pos.y), o.pos.z, 5); }
     for (const p of this.debris) { this._m.makeRotationFromEuler(new THREE.Euler(p.r.x, p.r.y, 0)); this._q.setFromRotationMatrix(this._m).multiply(p.q); this._m.compose(p.p, this._q, a.setScalar(1)); R.push(p.cls, p.team, p.n, this._m, .34); }
     R.end(); X.end();
   }

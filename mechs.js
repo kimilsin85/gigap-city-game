@@ -1,5 +1,6 @@
-// 기체 6종: 능력치, 모양, 움직임
+// 기체 7종: 능력치, 모양, 움직임
 import { NEO, neo } from './neo.js';
+import { SIZE, DOCK, FAN } from './proxy.js';
 import * as THREE from 'three';
 import { Builder } from './geo.js';
 
@@ -51,23 +52,31 @@ export const CLASSES = [
     pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 50.7, cd: 8, splash: 5.25 },
     legs: { n: 4, a: 1.3, b: 1.7, hip: 1.9, w: .95, bend: 1, stride: 1.05, foot: .14 },
   },
+  {
+    id: 'proxy', name: '프록시', type: '드론형', desc: '구석에 숨어 등에 실은 대형 드론을 떼어 내고, 드론을 직접 몰며 싸웁니다. 드론은 기관총을 쏘고 적 곁에서 자폭합니다. 터지면 5초 뒤 새 드론이 준비됩니다.', perk: { name: '숨은 본체', text: '드론을 모는 동안 30m 밖의 적은 본체를 찾지 못함' }, power: .85,
+    hp: 300, speed: 10.5, boost: 23, boostMax: 80, jet: true, nest: true, r: 1.85, h: 4.7, eye: 3.4, turn: .9,
+    main: { name: '20mm 기관총', kind: 'gun', dmg: 8, rate: .11, mag: 60, reload: 1, spread: .013, range: 130 },
+    sub: { name: '드론 분리', kind: 'nest', cd: 0 },
+    pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 50.7, cd: 8, splash: 5.25 },
+    legs: { n: 4, a: 1.3, b: 1.65, hip: 1.65, w: .95, bend: 1, stride: 1.05, foot: .14 },
+  },
 ];
 
 // 부품별 원점: torso=허리, arm=어깨, thigh=고관절, shin=무릎, foot=발목. 앞은 -z. 모양은 neo.js
 function build(cls, t) {
   const P = neo(t), L = CLASSES.find(c => c.id === cls).legs, out = {};
-  for (const k in NEO[cls]) { const b = new Builder(.3); b.hull = true; NEO[cls][k](b, P, L); out[k] = b.geometry(); }
+  for (const k in NEO[cls]) { const b = new Builder(.3); b.hull = true; NEO[cls][k](b, P, L); out[k] = b.geometry(); if (k === 'drone' || k === 'blade') out[k].scale(SIZE, SIZE, SIZE); }
   return out;
 }
 
-const PARTS = ['hips', 'torso', 'armR', 'armL', 'shR', 'shL', 'tool', 'thigh', 'shin', 'foot'];
-const ARM = { falcon: [1.35, .95, -.05], bear: [1.75, 1.15, -.1], heron: [.85, 1.0, -.2], rhino: [1.35, 1.0, -.1], otter: [1.3, 1.0, -.1], turtle: [1.65, .95, -.15] };
+const PARTS = ['hips', 'torso', 'armR', 'armL', 'shR', 'shL', 'tool', 'thigh', 'shin', 'foot', 'drone', 'blade'];
+const ARM = { falcon: [1.35, .95, -.05], bear: [1.75, 1.15, -.1], heron: [.85, 1.0, -.2], rhino: [1.35, 1.0, -.1], otter: [1.3, 1.0, -.1], turtle: [1.65, .95, -.15], proxy: [1.35, .55, -.7] };
 export const TORSO_Y = .32;
 // 총구 위치(팔 기준)
-export const MUZZLE = { falcon: [.25, -.16, -2.8], bear: [.35, -.2, -3.9], heron: [.2, -.05, -5.1], rhino: [.28, -.1, -2.9], otter: [.26, -.16, -2.75], turtle: [.34, -.15, -3.5] };
+export const MUZZLE = { falcon: [.25, -.16, -2.8], bear: [.35, -.2, -3.9], heron: [.2, -.05, -5.1], rhino: [.28, -.1, -2.9], otter: [.26, -.16, -2.75], turtle: [.34, -.15, -3.5], proxy: [.2, -.04, -1.95] };
 // 등 뒤 분사구(허리 기준)와 다리 분사구(무릎 기준)
-export const NOZZLE = { falcon: [.42, .65, 1.72, .5], bear: [.55, .95, 1.98, .66], heron: [.3, .95, 1.82, .42], rhino: [1.05, .8, 1.5, .6], otter: [.5, .65, 1.72, .52], turtle: [.5, .7, 2.12, .56] };
-export const SUBMUZ = { falcon: [-.3, .7, -1.1], bear: [1.35, 2.6, -.9], heron: [-.95, 1.95, -.6], rhino: [1.3, 2.2, -1.05], otter: [-1.22, 2.1, -.9], turtle: [-1.15, 2.35, -.65] };
+export const NOZZLE = { falcon: [.42, .65, 1.72, .5], bear: [.55, .95, 1.98, .66], heron: [.3, .95, 1.82, .42], rhino: [1.05, .8, 1.5, .6], otter: [.5, .65, 1.72, .52], turtle: [.5, .7, 2.12, .56], proxy: [.5, .5, 2.22, .48] };
+export const SUBMUZ = { falcon: [-.3, .7, -1.1], bear: [1.35, 2.6, -.9], heron: [-.95, 1.95, -.6], rhino: [1.3, 2.2, -1.05], otter: [-1.22, 2.1, -.9], turtle: [-1.15, 2.35, -.65], proxy: [1, 1.02, -1.8] };
 
 // 같은 부품끼리 한 번에 그린다. 기체가 32대여도 그리기 횟수가 늘지 않는다
 export class MechRenderer {
@@ -104,6 +113,7 @@ export class Rig {
     this.cls = cls; const L = this.L = cls.legs, O = () => new THREE.Object3D();
     this.root = O(); this.hips = O(); this.torso = O(); this.armR = O(); this.armL = O(); this.legs = [];
     this.root.add(this.hips, this.torso); this.torso.add(this.armR, this.armL); if (cls.id === 'rhino') this.torso.add(this.shR = O(), this.shL = O()); if (cls.id === 'otter') { this.armL.add(this.tool = O()); this.tool.position.set(-.28, -.15, -1.72); }
+    if (cls.nest) { this.torso.add(this.dr = O()); this.dr.position.set(...DOCK); this.fans = FAN.map(f => { const o = O(); o.position.set(...f); this.dr.add(o); return o; }); this.dock = true; }
     const a = ARM[cls.id]; this.armR.position.set(a[0], a[1], a[2]); this.armL.position.set(-a[0], a[1], a[2]);
     for (let i = 0; i < L.n; i++) {
       const hip = O(), th = O(), sh = O(), ft = O(), s = i % 2 ? -1 : 1, f = i < 2 ? 1 : -1;
@@ -129,7 +139,7 @@ export class Rig {
     this.stepped = Math.floor(old * 2) !== Math.floor(this.phase * 2) && amp > .2;
     this.crouch = lerp(this.crouch, (m.boosting ? .28 : 0) + Math.max(0, m.landT) * 1.6 + (m.ground ? 0 : -.12) + (m.sg || 0) * .72, k);
     const hipY = L.hip - this.crouch - Math.abs(Math.sin(this.phase * 6.283)) * .1 * this.amp;
-    this.root.position.copy(m.pos); this.root.rotation.y = m.yaw;
+    if (this.dr) this.dock = m.dock !== false; this.root.position.copy(m.pos); this.root.rotation.y = m.yaw;
     this.hips.position.y = hipY; this.hips.rotation.y = this.legYaw;
     this.lean = lerp(this.lean, m.boosting ? -.24 * Math.sign(fwd || 1) : -.05 * this.amp * dir, k * .6);
     this.tilt = lerp(this.tilt, m.boosting ? -side / (m.cls.dash ? 130 : 90) : 0, k * .6);
@@ -167,9 +177,9 @@ export class Rig {
   draw(R, team, k, r) {
     const c = this.cls.id;
     R.push(c, team, 'hips', this.hips.matrixWorld, k, r); R.push(c, team, 'torso', this.torso.matrixWorld, k, r);
-    R.push(c, team, 'armR', this.armR.matrixWorld, k, r); R.push(c, team, 'armL', this.armL.matrixWorld, k, r); if (this.shR) { R.push(c, team, 'shR', this.shR.matrixWorld, k, r); R.push(c, team, 'shL', this.shL.matrixWorld, k, r); } if (this.tool) R.push(c, team, 'tool', this.tool.matrixWorld, k, r);
+    R.push(c, team, 'armR', this.armR.matrixWorld, k, r); R.push(c, team, 'armL', this.armL.matrixWorld, k, r); if (this.shR) { R.push(c, team, 'shR', this.shR.matrixWorld, k, r); R.push(c, team, 'shL', this.shL.matrixWorld, k, r); } if (this.tool) R.push(c, team, 'tool', this.tool.matrixWorld, k, r); if (this.dr && this.dock) { R.push(c, team, 'drone', this.dr.matrixWorld, k, r); for (const f of this.fans) R.push(c, team, 'blade', f.matrixWorld, k, r); }
     for (const g of this.legs) { R.push(c, team, 'thigh', g.th.matrixWorld, k, r); R.push(c, team, 'shin', g.sh.matrixWorld, k, r); R.push(c, team, 'foot', g.ft.matrixWorld, k, r); }
   }
-  parts() { return [['hips', this.hips], ['torso', this.torso], ['armR', this.armR], ['armL', this.armL], ...(this.shR ? [['shR', this.shR], ['shL', this.shL]] : []), ...(this.tool ? [['tool', this.tool]] : []), ...this.legs.flatMap(g => [['thigh', g.th], ['shin', g.sh], ['foot', g.ft]])]; }
+  parts() { return [['hips', this.hips], ['torso', this.torso], ['armR', this.armR], ['armL', this.armL], ...(this.shR ? [['shR', this.shR], ['shL', this.shL]] : []), ...(this.tool ? [['tool', this.tool]] : []), ...(this.dr && this.dock ? [['drone', this.dr]] : []), ...this.legs.flatMap(g => [['thigh', g.th], ['shin', g.sh], ['foot', g.ft]])]; }
 }
 const FV = new THREE.Vector3(), clamp1 = x => Math.max(-1, Math.min(1, x));

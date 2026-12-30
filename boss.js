@@ -85,7 +85,7 @@ export class Boss {
     const B = this.B; B.fx.dust(p.x, 0, p.z, 3.4); B.fx.dust(p.x, 0, p.z, 2.4); S.land(p); S.play('g-boom', p, .55, .45); const me = B.me; if (me?.alive) { const r = me.pos.distanceTo(p); if (r < 45) me.shake = Math.max(me.shake, .75 * (1 - r / 45)); }
     B.fx.mark(p.x, .02, p.z, UP, 6); for (const m of B.mechs) if (m.alive && m.team !== this.team && m.pos.y < 4) { const r = m.pos.distanceTo(p); if (r < 5.5) { B.hurt(m, 60 * (1 - r / 9), this, null, 'splash'); m.vel.x += (m.pos.x - p.x) * 3; m.vel.z += (m.pos.z - p.z) * 3; } }
   }
-  target(max, o) { let best = null, q = max; for (const m of this.B.mechs) if (m.alive && m.team !== this.team) { const r = m.pos.distanceTo(this.pos); if (r < q) { this.B.center(m, a); if (sees(o, a)) { q = r; best = m; } } } return best; }
+  target(max, o) { let best = null, q = max; for (const m of this.B.mechs) if (m.alive && m.team !== this.team) { const r = m.pos.distanceTo(this.pos); if (r < q && !(m.low && r > 30)) { this.B.center(m, a); if (sees(o, a)) { q = r; best = m; } } } return best; }
   fire(dt) {
     const B = this.B; if (this.pat?.k === 'laser') { this.tC = Math.max(this.tC, 1.5); this.turn *= 1 - Math.min(1, dt * 2); } dt *= 1 + this.rage * .5; this.tC -= dt; this.tM -= dt; this.tG -= dt; if (this.stall > 0) return; c.set(0, 4.6, -1.6).applyMatrix4(this.hull.matrixWorld);
     if ((this.look = (this.look || 0) - dt) <= 0) { this.look = .4; this.tgt = this.target(120, c); d.set(0, -4.4, -3.4).applyMatrix4(this.hull.matrixWorld); this.tgtG = this.target(48, d); }

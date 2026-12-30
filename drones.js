@@ -9,6 +9,7 @@ const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), e = V()
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
 const CAP = 24, GUARD = 2, BACK = 12; // BACK: 격추된 호위 드론이 다시 나오는 시간(초)
 
+import * as Nest from './nest.js';
 export function drone(owner, pos, o = {}) {
   const hp = o.hp || 70, guard = !owner.boss;
   return { drone: true, guard, owner, name: guard ? '정비 드론' : '호위 드론', cls: { id: 'drone', name: '드론', r: guard ? 1 : 1.35, h: guard ? 1.1 : 1.5, hp }, hp, alive: true, team: owner.team, pos, vel: o.vel || V(), yaw: owner.yaw, dir: V(), bot: true, kills: 0, spot: guard ? 0 : 99, safe: 0, hurt: 0, mark: 0, dealt: 0, t: rand(.6, 2), n: 0, a: rand(0, 6), side: o.side || 1, life: o.life || 1e9 };
@@ -32,7 +33,7 @@ export class Drones {
   }
   target(o) {
     const B = this.B, L = o.owner.last; let best = null, q = o.guard ? 48 : 90; const from = o.guard ? o.owner.pos : o.pos;
-    for (const m of o.guard ? B.foes(o) : B.mechs) { if (!m.alive || m.team === o.team || m.safe > 0) continue; const r = (m.boss ? m.dist(o.pos) + 12 : m.pos.distanceTo(from)) * (o.guard && m === L ? .5 : 1) * (m.me ? .9 : 1); if (r < q && (!o.guard || sees(o.pos, B.center(m, a)))) { q = r; best = m; } } return best;
+    for (const m of o.guard ? B.foes(o) : B.mechs) { if (!m.alive || m.team === o.team || m.safe > 0 || (m.low && m.pos.distanceTo(o.pos) > 30)) continue; const r = (m.boss ? m.dist(o.pos) + 12 : m.pos.distanceTo(from)) * (o.guard && m === L ? .5 : 1) * (m.me ? .9 : 1); if (r < q && (!o.guard || sees(o.pos, B.center(m, a)))) { q = r; best = m; } } return best;
   }
   update(dt) {
     const B = this.B, fx = B.fx, N = [0, 0, 0];
@@ -40,6 +41,7 @@ export class Drones {
     for (const o of B.drones) if (o.alive && (!o.owner.alive || (o.guard && o.owner.dr?.indexOf(o) < 0)) && (o.guard || Math.random() < dt * 2)) { o.alive = false; fx.boom(o.pos.x, o.pos.y, o.pos.z, .8); S.dronePop(o.pos, .8); }
     B.drones = B.drones.filter(o => o.alive && (o.life -= dt) > 0);
     for (const o of B.drones) {
+      if (o.big) { if (o.alive) Nest.step(B, o, dt); continue; }
       const O = o.owner; o.hurt = Math.max(0, o.hurt - dt); o.a += dt * .55; o.mark -= dt; if (o.guard) o.spot -= dt;
       if ((o.look = (o.look || 0) - dt) <= 0) { o.look = rand(.4, .8); o.tgt = this.target(o); o.see = !!o.tgt && sees(o.pos, B.center(o.tgt, a)); }
       const T = o.tgt?.alive ? o.tgt : null; let reach = 40;
