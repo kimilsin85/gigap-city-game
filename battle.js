@@ -170,7 +170,7 @@ export class Battle {
   hitMech(o, dir, max, team, me) {
     let best = null, t = max;
     for (const m of this.soft()) {
-      if (!m.alive || m.team === team || m === me) continue; const ox = o.x - m.pos.x, oz = o.z - m.pos.z, A = dir.x * dir.x + dir.z * dir.z; if (A < 1e-6) continue;
+      if (!m.alive || m.team === team || m === me || (m.mob && me?.bot && me.ai?.tgt?.boss)) continue; const ox = o.x - m.pos.x, oz = o.z - m.pos.z, A = dir.x * dir.x + dir.z * dir.z; if (A < 1e-6) continue;
       const B = ox * dir.x + oz * dir.z; if (m.rig) { const w = this.hitParts(m, o, dir, t, ox * ox + oz * oz - B * B / A, B, A); if (w < t) { t = w; best = m; } }
       const r = m.cls.r * .92, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (q < 0) continue; const s = (-B - Math.sqrt(q)) / A; if (s < 0 && C > 0 || s >= t) continue; const u = Math.max(0, s), y = o.y + dir.y * u - m.pos.y; if (y < .1 || y > this.tall(m)) continue; t = u; best = m;
     }
@@ -198,7 +198,7 @@ export class Battle {
       if (by.bot && !m.bot) amt *= LV[this.level].dmg; const sr = this.src || by, dx = m.pos.x - sr.pos.x, dz = m.pos.z - sr.pos.z, l = Math.hypot(dx, dz) || 1, f = (-Math.sin(m.yaw) * dx - Math.cos(m.yaw) * dz) / l;
       if (m.gd > .65 && f < .55) { amt *= f < -.45 ? .1 : .5; /* 방패: 앞 90%, 옆 50%. 뒤는 그대로 */ if (at) this.fx.spark(at.x, at.y, at.z, UP, 4, 1); S.clang(m.me ? null : m.pos, .35); }
       else if (how !== 'splash' && f > .55) { amt *= 1.5; crit = true; }
-      if (crit && at && by.me) { this.fx.spark(at.x, at.y, at.z, UP, 9, 1); this.fx.add(at.x, at.y, at.z, 0, 0, 0, .16, .6, 2.6, 5, 2.2, .5, .9, 3, 1); } by.dealt += Math.min(amt, m.hp); m.last = sr; m.spot = 3; if (m.ai.tgt !== sr && m.bot && (!m.ai.tgt || Math.random() < .2)) { m.ai.tgt = by.boss && m.ai.tgt ? m.ai.tgt : sr; m.ai.see = LV[this.level].react * .5; }
+      if (crit && at && by.me) { this.fx.spark(at.x, at.y, at.z, UP, 9, 1); this.fx.add(at.x, at.y, at.z, 0, 0, 0, .16, .6, 2.6, 5, 2.2, .5, .9, 3, 1); } by.dealt += Math.min(amt, m.hp); m.last = sr; m.spot = 3; if (m.ai.tgt !== sr && m.bot && !sr.mob && (!m.ai.tgt || Math.random() < .2)) { m.ai.tgt = by.boss && m.ai.tgt ? m.ai.tgt : sr; m.ai.see = LV[this.level].react * .5; }
       if (by.me) this.on.hit?.(amt, crit, m); if (m.me) this.on.hurt?.(amt, sr);
     }
     if (m.cls.id === 'bear' && m.still > .5) amt *= .7; if (m.siege && by && Math.sin(m.yaw) * (m.pos.x - by.pos.x) + Math.cos(m.yaw) * (m.pos.z - by.pos.z) > 0) amt *= .7; 
@@ -324,7 +324,7 @@ export class Battle {
     const A = m.ai, k = m.ctl, L = LV[this.level], me = m.cls, P = m.pos; A.t -= dt; A.sideT -= dt;
     if (A.t <= 0) {
       A.t = .16 + Math.random() * .08; let best = null, q = 1e9;
-      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team) continue; if (t.low && t.pos.distanceTo(P) > 30) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.mob ? 2.8 : t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
+      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team ) continue; if (t.low && t.pos.distanceTo(P) > 30) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.mob && !this.boss?.alive ? 1.3 : t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1) + (t.mob && this.boss?.alive ? 95 : 0); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
       if (best) { if (best !== A.tgt) { A.see = L.react * rand(.6, 1.4); A.tgt = best; } A.vis = 1; best.spot = Math.max(best.spot, .5); A.px = best.pos.x; A.pz = best.pos.z; } else { A.vis = 0; if (A.tgt && !A.tgt.alive) A.tgt = null; }
       A.low = m.hp < me.hp * (A.low ? .85 : .3) && this.level > 0 && !(this.wave && m.team);
       if (Math.hypot(P.x - A.lx, P.z - A.lz) < .5) { if (++A.stuck > 6) { A.path = null; A.stuck = 0; A.hop = .5; A.side *= -1; } } else A.stuck = 0; A.lx = P.x; A.lz = P.z; A.re = (A.re || 0) - 1;
@@ -338,7 +338,7 @@ export class Battle {
     }
     k.jump = 0; k.boost = 0; k.fire = 0; k.sub = 0; k.pod = 0; k.reload = 0; let gx = 0, gz = 0; const T = A.vis && A.tgt?.alive ? A.tgt : null, r = T ? (T.boss ? T.dist(m.eye) + 5 : T.pos.distanceTo(P)) : 0, leash = this.boss?.alive && m.team === this.boss.team && this.boss.pos.distanceTo(P) > 40, want = { falcon: 30, bear: 36, heron: 72, rhino: 7, otter: 24, turtle: 50, proxy: 48 }[me.id];
     const follow = () => { const p = A.path; if (!p || A.i >= p.length) { A.path = null; return; } cellPos(p[A.i], a); let x = a.x - P.x, z = a.z - P.z, l = Math.hypot(x, z); if (l < 1.7) { A.i++; } gx = x / (l || 1); gz = z / (l || 1); if (!T && p.length - A.i > 9 && m.boost > me.boostMax * .5) A.dash = 1; if (m.boost < me.boostMax * .15) A.dash = 0; if (A.dash) k.boost = 1; };
-    if (T && !A.low && !leash && r < want * 1.35 && !(P.y > 3 && A.path)) {
+    if (T && !(T.mob && this.boss?.alive) && !A.low && !leash && r < want * 1.35 && !(P.y > 3 && A.path)) {
       if (A.sideT <= 0) { A.sideT = rand(.8, 2.4); A.side = Math.random() < .5 ? 1 : -1; A.dash = Math.random() < .35 ? 1 : 0; }
       const rr = Math.hypot(T.pos.x - P.x, T.pos.z - P.z) || 1, ux = (T.pos.x - P.x) / rr, uz = (T.pos.z - P.z) / rr, inw = r > want ? .5 : r < want * .55 ? -.7 : 0; gx = -uz * A.side + ux * inw; gz = ux * A.side + uz * inw; if (!okAt(P.x + gx * 3.5, P.z + gz * 3.5, P.y)) { A.side *= -1; gx = -gx; gz = -gz; if (!okAt(P.x + gx * 3.5, P.z + gz * 3.5, P.y)) gx = gz = 0; } if (A.dash && m.boost > 15) k.boost = 1; if (me.id === 'heron' && r > 40) { gx *= .3; gz *= .3; }
     } else follow();

@@ -7,7 +7,7 @@ import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), c = V(), s3 = V(), M = new THREE.Matrix4(), Q = new THREE.Matrix4(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
-export const MAX = 4, EVERY = 14, KEEP = 25, BUFF = 15, ATK = 1.5, DEF = .5, HEAL = .4; // 한꺼번에 있는 수, 나오는 간격, 아이템이 남는 시간, 효과 시간, 공격 배율, 받는 피해 배율, 수리 비율
+export const MAX = 12, EVERY = 14, PACK = 6, DROP = 3, KEEP = 25, BUFF = 15, ATK = 1.5, DEF = .5, HEAL = .4; // 한꺼번에 있는 수, 나오는 간격, 한 번에 나오는 수, 몇 마리마다 아이템 하나, 아이템이 남는 시간, 효과 시간, 공격 배율, 받는 피해 배율, 수리 비율
 export const ITEMS = [{ name: '수리 팩', css: '#7dffa0', hex: '#1fc45c', tip: '내구도 40% 회복' }, { name: '공격력 증가', css: '#ffb347', hex: '#f07a12', tip: `${BUFF}초 동안 공격력 1.5배` }, { name: '방화벽', css: '#e4e9ff', hex: '#b9c0dc', tip: `${BUFF}초 동안 받는 피해 절반` }];
 
 // 톱날을 두른 외바퀴. 바퀴만 구르고 가운데 몸통은 수평을 지킨다
@@ -66,7 +66,7 @@ export class Scrap {
     for (let i = 0; i < 10; i++) { const t = rand(0, 6.28), r = rand(26, 44); cellPos(nearCell(clamp(g.pos.x + Math.cos(t) * r, -W + 6, W - 6), clamp(g.pos.z + Math.sin(t) * r, -D + 5, D - 5), 0), a); const v = Math.min(30, X?.alive ? X.pos.distanceTo(a) : 30) + (a.distanceTo(g.pos) < 18 ? -40 : 0) + rand(0, 8); if (v > best) { best = v; p.copy(a); } }
     const K = KIND[this.nk = this.nk ? 0 : 1], o = drone(this.own, p, { hp: K.hp }); Object.assign(o, { mob: true, K, dog: K === KIND[1], name: K.name, path: null, pi: 0, re: 0, up: 0, ph: rand(0, 6), m: 0, st: rand(1.5, 3), side: Math.random() < .5 ? 1 : -1 }); o.cls = { ...o.cls, id: 'scrap', name: K.name, r: 1.5, h: K.h }; this.mobs.push(o); B.drones.push(o); B.fx.dust(p.x, p.y, p.z, 2.4);
   }
-  drop(o) { this.items.push({ k: this.pick(), p: o.pos.clone(), t: KEEP, up: 0 }); if (this.items.length > 10) this.items.shift(); }
+  drop(o) { this.dn = this.dn || Math.floor(Math.random() * DROP); if (this.dn++ % DROP) return; this.items.push({ k: this.pick(), p: o.pos.clone(), t: KEEP, up: 0 }); if (this.items.length > 10) this.items.shift(); }
   pick() { this.bag = this.bag?.length ? this.bag : [0, 1, 2].sort(() => Math.random() - .5); return this.bag.pop(); } // 순서는 섞되 한 종류만 이어 나오지는 않는다
   take(m, i) {
     const B = this.B; if (i.k === 0) { m.hp = Math.min(m.cls.hp, m.hp + m.cls.hp * HEAL); m.heal = 1; const o = m.dro; if (o?.alive) o.hp = Math.min(o.cls.hp, o.hp + o.cls.hp * HEAL); } else if (i.k === 1) m.atT = BUFF; else m.fwT = BUFF;
@@ -75,7 +75,7 @@ export class Scrap {
   update(dt) {
     const B = this.B; for (const m of B.mechs) { if (!m.alive) m.atT = m.fwT = 0; m.atT = Math.max(0, (m.atT || 0) - dt); m.fwT = Math.max(0, (m.fwT || 0) - dt); }
     this.mobs = this.mobs.filter(o => { if (o.alive) return true; this.drop(o); return false; });
-    if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = EVERY; for (let i = 0; i < 2 && this.mobs.length < MAX; i++) this.spawn(); }
+    if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = EVERY; for (let i = 0; i < PACK && this.mobs.length < MAX; i++) this.spawn(); }
     const C = [0, 0]; for (const o of this.mobs) this.walk(o, dt, C[+o.dog]++);
     this.mesh.forEach((m, i) => { m.count = i < 2 ? C[0] : i < 3 ? C[1] : C[1] * 2; if (m.count) m.instanceMatrix.needsUpdate = true; });
     const N = [0, 0, 0]; this.items = this.items.filter(i => {
@@ -101,7 +101,7 @@ export class Scrap {
     if (push > .02 && o.m === 0) { if ((o.wall = (o.wall || 0) + dt) > .5) { o.side *= -1; o.wall = 0; } } else if (o.m === 2 && push > .25) { go(3); o.vel.multiplyScalar(-.3); S.crash(P, .4); B.fx.spark(P.x, P.y + 1.8, P.z, UP, 10, 1); }
     for (const m of [...B.mechs, ...this.mobs]) {
       if (m === o || !m.alive || Math.abs(m.pos.y - P.y) > 3) continue; const u = P.x - m.pos.x, w = P.z - m.pos.z, r = Math.hypot(u, w) || 1, R = m.cls.r + 1.5; if (r >= R) continue; P.x += u / r * (R - r); P.z += w / r * (R - r); if (o.m !== 2 || m.mob) continue;
-      a.set(P.x - u / r, P.y + 1.9, P.z - w / r); B.hurt(m, K.dmg, o, a, 'splash'); B.fx.spark(a.x, a.y, a.z, UP, 14, 1); S.crash(m.me ? null : P, .7); m.kD = m.kT = .2; m.kx = -u / r * K.kick; m.kz = -w / r * K.kick; if (m.me) m.shake = Math.max(m.shake, .6); go(3); o.vel.set(u / r * 11, 0, w / r * 11);
+      a.set(P.x - u / r, P.y + 1.9, P.z - w / r); B.hurt(m, m.bot ? K.dmg * .4 : K.dmg, o, a, 'splash'); B.fx.spark(a.x, a.y, a.z, UP, 14, 1); S.crash(m.me ? null : P, .7); if (!m.bot) m.kD = m.kT = .2; m.kx = -u / r * K.kick; m.kz = -w / r * K.kick; if (m.me) m.shake = Math.max(m.shake, .6); go(3); o.vel.set(u / r * 11, 0, w / r * 11);
     }
     P.y += (groundAt(P.x, P.z, P.y) - P.y) * Math.min(1, dt * 14); const v = Math.hypot(o.vel.x, o.vel.z), y0 = o.yaw, face = o.m === 1 && T;
     if (o.m !== 3) { const ty = face ? Math.atan2(-x, -z) : v > 1 ? Math.atan2(-o.vel.x, -o.vel.z) : o.yaw; o.yaw += clamp(wrap(ty - o.yaw), -turn * dt, turn * dt); }
