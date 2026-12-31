@@ -47,8 +47,8 @@ export const CLASSES = [
   {
     id: 'turtle', name: '오버로드', type: '포격형', desc: '보조 버튼으로 시즈 모드에 들어가 쌍열 기관총 500발을 퍼붓습니다. 시즈 중에는 움직일 수 없습니다.', perk: { name: '거물 사냥', text: '시즈 모드 탄환이 보스에게 2배 피해, 정면 피해 30% 감소' }, power: .95,
     hp: 420, speed: 8.5, boost: 19, boostMax: 60, jet: true, r: 1.95, h: 4.7, eye: 3.85, turn: .8,
-    main: { name: '20mm 기관총', kind: 'gun', dmg: 8, rate: .11, mag: 80, reload: 1.1, spread: .013, range: 130 },
-    siege: { name: '시즈 기관총', kind: 'gun', dmg: 7, rate: .05, mag: 500, reload: 3, spread: .011, range: 170 },
+    main: { name: '20mm 기관총', kind: 'gun', dmg: 8, rate: .0846, mag: 80, reload: 1.1, spread: .013, range: 130 },
+    siege: { name: '시즈 기관총', kind: 'gun', dmg: 7, rate: .0385, mag: 500, reload: 3, spread: .011, range: 170 },
     sub: { name: '시즈 모드', kind: 'siege', cd: 0 },
     pod: { name: '유도탄 2연장', kind: 'missile', n: 2, dmg: 50.7, cd: 8, splash: 5.25 },
     legs: { n: 4, a: 1.3, b: 1.7, hip: 1.9, w: .95, bend: 1, stride: 1.05, foot: .14 },
