@@ -9,7 +9,7 @@ import * as S from './sound.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a = V(), b = V(), c = V(), d = V(), e = V(), u = V(), v = V(), n = V(), h = V(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), UP = V(0, 1, 0);
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, k) => Math.max(l, Math.min(k, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x)), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const TH = 5, SH = 5.1, HIPY = 9.2, WY = 9, L1 = 6, L2 = 7.1, SEGS = 12, FUR = V(0, 3.3, -3.6); // 허벅지, 정강이, 골반, 허리, 팔 두 마디, 코 마디 수, 용광로 자리(상체 기준)
-const PULL0 = 1.8, PULL1 = 5.2, WAVE = 24, WMAX = 46, POOL = 4.6; // 빨아들이기 시작과 끝, 충격파 속도와 끝, 쇳물 웅덩이 반지름
+const FING = [-1.43, -.47, .47, 1.43], AIMT = .9, PULL0 = 1.8, PULL1 = 5.2, WAVE = 24, WMAX = 46, POOL = 4.6; // 빨아들이기 시작과 끝, 충격파 속도와 끝, 쇳물 웅덩이 반지름. FING, AIMT: 손가락 네 개의 자리와 손을 뻗는 시간
 const REST = [V(0, 11.6, -7.7), V(.2, 9.8, -9.8), V(.7, 7, -10.4), V(1.7, 4.6, -11.2), V(3.1, 4, -13), V(4, 5.4, -14.6)];
 const ARM = [1, -1].map(s => ({ s, S: V(s * 6.7, 8.6, .4), H: V(s * 8, -.4, -4.6), D: V(s * -.22, -.66, -.72).normalize(), P: V(s * .75, -.1, .7) }));
 
@@ -64,7 +64,16 @@ export class Bulgasari extends Boss {
   front(r, o) { const y = this.yaw + this.turn; return o.set(this.pos.x - Math.sin(y) * r, 0, this.pos.z - Math.cos(y) * r); }
   shake(p, r, k) { const m = this.B.me; if (m?.alive) { const q = m.pos.distanceTo(p); if (q < r) m.shake = Math.max(m.shake, k * (1 - q / r)); } }
   /* ---------- 평소 사격: 굴뚝에서 쇳덩이, 코에서 볼트 ---------- */
+  // 손가락 유도탄: 두 손을 뻗어 손끝을 달군 뒤 여덟 손가락에서 한 발씩 번갈아 쏜다
+  fingers(dt) {
+    const B = this.B, fx = B.fx, F = this.fin; F.t += dt; const tip = (g, i, o) => o.set(FING[i], 5.3, .5).applyMatrix4(g.to.matrixWorld);
+    if (F.t < AIMT) { for (const g of this.limbs) for (let i = 0; i < 4; i++) { tip(g, i, b); fx.add(b.x, b.y, b.z, 0, 0, 0, .05, .3 + F.t * .9, .3 + F.t * .9, 5, 1.6, .4, .8, 1, 1); } return; }
+    if (F.i >= 8) { if (F.t > AIMT + 8 * .13 + .5) this.fin = null; return; } if (F.t < AIMT + F.i * .13) return;
+    const g = this.limbs[F.i % 2], E = this.foes().filter(m => m.pos.distanceTo(this.pos) < 95), t = F.i < 3 && this.tgt?.alive ? this.tgt : E[Math.random() * E.length | 0]; tip(g, F.i >> 1, b); F.i++; if (!t) return;
+    d.set(0, 1, 0).transformDirection(g.to.matrixWorld); d.x += rand(-.25, .25); d.y += rand(.1, .5); d.z += rand(-.25, .25); d.normalize(); B.shot('missile', b, d, 30, 15, 4, this, 4.5, t); fx.muzzle(b, d, 1.6); S.play('g-rocket', this.pos, .75, .85, .05);
+  }
   fire(dt) {
+    if (this.pat || this.stall > 0) this.fin = null; else if (this.fin) this.fingers(dt); else if ((this.tM -= dt * (1 + this.rage * .5)) <= 0 && this.tgt?.alive && this.tP > 3) { this.tM = 13; this.fin = { t: 0, i: 0 }; S.clang(this.pos, .9); }
     const B = this.B; if (this.pat) { this.tC = Math.max(this.tC, 1.5); this.tG = Math.max(this.tG, 1.8); } dt *= 1 + this.rage * .5; this.tC -= dt; this.tG -= dt; if (this.stall > 0) return;
     if ((this.look = (this.look || 0) - dt) <= 0) { this.look = .4; c.copy(this.pos).setY(17); this.tgt = this.target(120, c); c.y = 11; this.tgtG = this.target(48, c); }
     const T = this.tgt?.alive ? this.tgt : null; if (T && this.tC <= 0 && !this.pat) { this.tC = 4.4; for (const s of [-1, 1]) { b.set(s * 1.8, 17, 5).applyMatrix4(this.torso.matrixWorld); B.center(T, a); const w = Math.max(1.6, 5 - B.level * 1.4); d.set(a.x + T.vel.x * .5 + rand(-w, w), a.y - 1.6, a.z + T.vel.z * .5 + rand(-w, w)).sub(b).normalize(); B.shot('shell', b, d, 95, 42, 6.5, this, 3); B.fx.muzzle(b, UP, 3.6); B.fx.dust(b.x, b.y, b.z, 1.2); } B.fx.flash(b.x, b.y, b.z, 260, .16); S.play('g-boombig', this.pos, 1, .75); }
@@ -132,8 +141,8 @@ export class Bulgasari extends Boss {
   }
   // 팔 하나를 손 자리(H)와 손끝 방향(D)에 맞춰 굽힌다. 상체 기준
   reach(g, dt) {
-    const o = g.o, s = o.s; h.copy(o.H); d.copy(o.D); let sp = 4; h.y += Math.sin(this.sway * .9 + s) * .35; h.z += Math.sin(this.sway * .6 + s * 1.6) * .5;
-    if (!this.alive) { h.set(s * 7, -4, -4); d.set(0, -1, -.3); sp = 2; } else if (this.stall > 0) { h.set(s * 7.4, -2.6, -5.5); d.set(s * -.1, -.8, -.6); } else if (this.st === 1) { h.set(s * 5.4, 19, -3); d.set(s * -.1, .9, -.4); sp = 6; } else if (this.st === 2) { h.set(s * 3.8, -2.6, -8.4); d.set(0, -.8, -.6); sp = 22; } else if (this.op > .3) { h.set(s * 10.5, 2.4, -3.6); d.set(s * .3, .1, -1); }
+    const o = g.o, s = o.s, B0 = this.B; h.copy(o.H); d.copy(o.D); let sp = 4; h.y += Math.sin(this.sway * .9 + s) * .35; h.z += Math.sin(this.sway * .6 + s * 1.6) * .5;
+    if (!this.alive) { h.set(s * 7, -4, -4); d.set(0, -1, -.3); sp = 2; } else if (this.stall > 0) { h.set(s * 7.4, -2.6, -5.5); d.set(s * -.1, -.8, -.6); } else if (this.st === 1) { h.set(s * 5.4, 19, -3); d.set(s * -.1, .9, -.4); sp = 6; } else if (this.st === 2) { h.set(s * 3.8, -2.6, -8.4); d.set(0, -.8, -.6); sp = 22; } else if (this.fin && this.tgt) { B0.center(this.tgt, a); a.applyMatrix4(this.inv).sub(o.S).normalize(); a.z = Math.min(a.z, -.55); a.normalize(); h.copy(o.S).addScaledVector(a, 10.5); h.x += s * 1.2; h.y += 1.5; d.copy(a); d.y += .25; sp = 7; } else if (this.op > .3) { h.set(s * 10.5, 2.4, -3.6); d.set(s * .3, .1, -1); }
     d.normalize(); const q = Math.min(1, dt * sp); g.H.lerp(h, q); g.D.lerp(d, q).normalize(); u.subVectors(g.H, o.S); const D = clamp(u.length(), 2, L1 + L2 - .05); u.normalize(); v.copy(o.P).addScaledVector(u, -o.P.dot(u)).normalize(); const x = (L1 * L1 - L2 * L2 + D * D) / (2 * D), y = Math.sqrt(Math.max(0, L1 * L1 - x * x)); g.E.copy(o.S).addScaledVector(u, x).addScaledVector(v, y); a.copy(o.S).addScaledVector(u, D);
     const set = (m, p, Y) => { const Z = c.set(0, .3, 1).addScaledVector(Y, -c.dot(Y)).normalize(), X = e.crossVectors(Y, Z); m.matrix.makeBasis(X, Y, Z).setPosition(p); m.matrixWorldNeedsUpdate = true; }; set(g.up, o.S, b.subVectors(g.E, o.S).normalize()); set(g.fo, g.E, b.subVectors(a, g.E).normalize()); set(g.to, a, g.D);
   }
