@@ -85,19 +85,24 @@ export const SUBMUZ = { falcon: [-.3, .7, -1.1], bear: [1.35, 2.6, -.9], heron: 
 export class MechRenderer {
   constructor(scene, material, fine = {}) {
     this.geo = {}; this.inst = {}; this.fine = fine; this.far = 34;
-    for (const [id, src, mat] of CLASSES.flatMap(c => [[c.id, NEO[c.id], fine[c.id] || material], ...(LITE[c.id] ? [[c.id + '~', LITE[c.id], material]] : [])])) for (const t of [0, 1]) {
-      const g = this.geo[id + t] = build(id.replace('~', ''), t, src);
-      for (const p of PARTS) {
-        if (!g[p]) continue;
-        const n = p === 'thigh' || p === 'shin' || p === 'foot' ? 140 : 40;
-        const m = new THREE.InstancedMesh(g[p], mat, n);
-        m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
-        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-        m.count = 0; m.cap = n; m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
-        scene.add(m); this.inst[id + t + p] = m;
-      }
+    this.scene = scene; this.mat = material; this.shine = {};
+    for (const c of CLASSES) for (const t of [0, 1]) { this.make(c.id, t, NEO[c.id], fine[c.id] || material); if (LITE[c.id]) this.make(c.id + '~', t, LITE[c.id], material); }
+  }
+  make(id, t, src, mat, cap) {
+    const g = this.geo[id + t] = build(id.replace('~', ''), t, src);
+    for (const p of PARTS) {
+      if (!g[p]) continue;
+      const n = cap || (p === 'thigh' || p === 'shin' || p === 'foot' ? 140 : 40);
+      const m = new THREE.InstancedMesh(g[p], mat, n);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      m.count = 0; m.cap = n; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = this.cast ?? true;
+      this.scene.add(m); this.inst[id + t + p] = m;
     }
   }
+  // 스킨은 고른 기체 것만 그때 만든다. t: 2 황금, 3 블랙&레드
+  skin(id, t) { if (t > 1 && !this.geo[id + t]) this.make(id, t, NEO[id], this.matOf(id, t), 8); return t; }
+  matOf(id, t) { const m = this.fine[id] || this.mat; if (t < 2) return m; return this.shine[(this.fine[id] ? id : '') + t] ??= Object.assign(m.clone(), t === 2 ? { metalness: 1.1, roughness: .42, envMap: this.goldEnv, envMapIntensity: .8 } : { roughness: .8, envMapIntensity: 1.3 }); }
   begin() { for (const k in this.inst) this.inst[k].count = 0; }
   push(cls, team, part, matrix, k = 1, r = 0) {
     const m = this.inst[cls + team + part]; if (m.count >= m.cap) return;
@@ -105,7 +110,7 @@ export class MechRenderer {
     const a = m.instanceColor.array; a[i * 3] = k + r; a[i * 3 + 1] = k + r * .8; a[i * 3 + 2] = k + r * .7;
   }
   end() { for (const k in this.inst) { const m = this.inst[k]; m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } } }
-  shadows(on) { for (const k in this.inst) this.inst[k].castShadow = on; }
+  shadows(on) { this.cast = on; for (const k in this.inst) this.inst[k].castShadow = on; }
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;

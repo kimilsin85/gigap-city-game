@@ -3,6 +3,9 @@ import { col, tint } from './geo.js';
 const PAL = [ // 우리 팀: 건메탈에 민트 빛 / 상대 팀: 진홍에 주황 빛
   { a: col('#4e585f', 1.55), b: col('#959fa2', 1.4), n: col('#2effb4', 4), y: col('#3fd9a4', 1.3) },
   { a: col('#b0221d', 1.45), b: col('#6b5f60', 1.4), n: col('#ff5a1f', 4.6), y: col('#ffc42e', 1.4) },
+  // 보스를 잡으면 얻는 스킨(내 기체에만): 황금 / 블랙&레드
+  { a: col('#ffbe06', 1.95), b: col('#1d1b1a', 1.4), n: col('#ffcf3a', 4), y: col('#ffd95e', 1.7) },
+  { a: col('#1a1b1f', 1.25), b: col('#980a14', 1.45), n: col('#ff1f2d', 4.4), y: col('#e01822', 1.6) },
 ];
 const FR = col('#2b3036', 1.4), FR2 = col('#3a4047', 1.25), ST = col('#8f989f', 1.3), RU = col('#191b1e', 1.2), TUBE = col('#54281a'), NOZ = col('#2c1a14');
 const barrel = (b, x, y, z, n, r, len, k = .07) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832; b.cyl(k, k, len, ST, { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z - len / 2, n: 6 }); } };

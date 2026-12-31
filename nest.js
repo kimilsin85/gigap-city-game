@@ -68,6 +68,6 @@ export function step(B, o, dt) {
 }
 function lean(o, dt) { const sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), f = -o.vel.x * sn - o.vel.z * cs, r = o.vel.x * cs - o.vel.z * sn, q = 1 - Math.exp(-dt * 6); o.tx += (-f / SP * .3 - o.tx) * q; o.tz += (-r / SP * .34 - o.tz) * q; o.spin = (o.spin || 0) + dt * 34; }
 export function draw(B, o) {
-  const R = B.R, r = o.hurt > 0 ? .9 : 0; matrix(o); N.copy(M); R.push('proxy', o.team, 'drone', N, 1, r);
-  for (let i = 0; i < 4; i++) { const f = FAN[i]; M.makeRotationY((o.spin || 0) * (i === 1 || i === 2 ? -1 : 1)).setPosition(f[0], f[1], f[2]).premultiply(N); R.push('proxy', o.team, 'blade', M); }
+  const R = B.R, r = o.hurt > 0 ? .9 : 0, t = o.owner.me ? R.skin('proxy', B.skin || 0) : o.team; matrix(o); N.copy(M); R.push('proxy', t, 'drone', N, 1, r);
+  for (let i = 0; i < 4; i++) { const f = FAN[i]; M.makeRotationY((o.spin || 0) * (i === 1 || i === 2 ? -1 : 1)).setPosition(f[0], f[1], f[2]).premultiply(N); R.push('proxy', t, 'blade', M); }
 }
