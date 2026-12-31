@@ -224,8 +224,8 @@ export class Battle {
   weapons(m, dt) {
     const k = m.ctl, L = m.cls; if (L.siege) { if (k.sub && !m.subW0) this.setSiege(m, !m.siege); m.subW0 = k.sub; } if (L.nest) { if (k.sub && !m.subW0) { if (!m.dro) { if (!Nest.launch(this, m) && m.me) this.on.nest?.('wait'); } else Nest.recall(this, m); } m.subW0 = k.sub; } const M = this.gun(m); m.fireT -= dt; m.subT -= dt; if (m.mgT > 0 && ((m.mgT += dt) > .3 || !k.fire || m.reT > 0 || m.ammo <= 0) && m.mgT > .04) { S.tail(m.mgN, m.me ? null : m.pos, m.me ? m.mgN === 'mc-end' ? .7 : 1 : .6, m.mgT); m.mgT = 0; } /* 연사가 멈추면 총성이 멀리 울린다 */ m.podO -= dt; m.flame = Math.max(0, m.flame - dt); this.recoil(m, k.fire && m.reT <= 0 && m.ammo > 0, dt);
     if (m.reT > 0) { m.reT -= dt; if (m.reT <= 0) { m.ammo = M.mag;  } } else if (m.ammo <= 0 || (k.reload && m.ammo < M.mag)) { m.reT = M.reload;  }
-    if (L.sub.kind === 'shield') { if (m.bot) m.shield = !!k.sub; else { if (k.sub && !m.subW0) { m.shield = !m.shield; if (m.me && !m.shield) S.servo(.16, -1); } m.subW0 = k.sub; } // 사람은 한 번 눌러 켜고 다시 눌러 끈다
-      const w = m.gd, sh = m.shield && !(k.fire && m.reT <= 0 && m.ammo > 0) && m.flame <= 0 && m.podO <= 0; m.gd = clamp(w + (sh ? dt : -dt) / .18, 0, 1); if (m.me && w <= .65 && m.gd > .65) S.clang(null, .3); } // 방패: 다 모였을 때만 막고, 쏘면 열린다
+    if (L.sub.kind === 'shield') { if (m.bot) m.shield = !!k.sub; else { if (k.sub && !m.subW0) { m.shield = !m.shield; } m.subW0 = k.sub; } // 사람은 한 번 눌러 켜고 다시 눌러 끈다
+      const w = m.gd, sh = m.shield && !(k.fire && m.reT <= 0 && m.ammo > 0) && m.flame <= 0 && m.podO <= 0; m.gd = clamp(w + (sh ? dt : -dt) / .18, 0, 1); if (sh !== !!m.sh0) { m.sh0 = sh; const at = m.me ? null : m.pos, v = m.me ? .9 : .6; if (sh && w < .5) S.play('g-shc', at, v, 1, .3); else if (!sh && w > .5) S.play('g-sho', at, v, 1, .3); } } // 방패: 다 모였을 때만 막고, 쏘면 열린다
     m.zoom = L.sub.kind === 'zoom' && !!k.sub;
     if (m.safe > 0 && (k.fire || k.sub)) m.safe = 0;
     if (M.kind === 'laser') this.laser(m, M, dt); else if (k.fire && m.fireT <= 0 && m.reT <= 0 && m.ammo > 0 && m.gd < .35 && !m.fixT) {
