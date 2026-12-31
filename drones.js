@@ -41,7 +41,7 @@ export class Drones {
     for (const o of B.drones) if (o.alive && (!o.owner.alive || (o.guard && o.owner.dr?.indexOf(o) < 0)) && (o.guard || Math.random() < dt * 2)) { o.alive = false; fx.boom(o.pos.x, o.pos.y, o.pos.z, .8); S.dronePop(o.pos, .8); }
     B.drones = B.drones.filter(o => o.alive && (o.life -= dt) > 0);
     for (const o of B.drones) {
-      if (o.big) { if (o.alive) Nest.step(B, o, dt); continue; }
+      if (o.mob) continue; if (o.big) { if (o.alive) Nest.step(B, o, dt); continue; }
       const O = o.owner; o.hurt = Math.max(0, o.hurt - dt); o.a += dt * .55; o.mark -= dt; if (o.guard) o.spot -= dt;
       if ((o.look = (o.look || 0) - dt) <= 0) { o.look = rand(.4, .8); o.tgt = this.target(o); o.see = !!o.tgt && sees(o.pos, B.center(o.tgt, a)); }
       const T = o.tgt?.alive ? o.tgt : null; let reach = 40;
@@ -62,6 +62,6 @@ export class Drones {
   fire(o, at) {
     const B = this.B, fx = B.fx, w = o.guard ? 1.2 : 1.6; o.n = (o.n || 5) - 1; o.t = o.n > 0 ? .1 : rand(1.5, 2.3); b.set(o.n % 2 ? .26 : -.26, .3, -1.2).applyAxisAngle(UP, o.yaw).add(o.pos); d.set(at.x + rand(-w, w), at.y + rand(-w, w) * .75, at.z + rand(-w, w)).sub(b); const L = d.length(); d.divideScalar(L);
     const l = ray(b, d, L + 5), h = B.hitMech(b, d, l, o.team, o.owner), t = B.hitT; if (!h && l < L + 4.9) B.dents.onWall(e.copy(b).addScaledVector(d, l), d, .5); fx.tracer(b, d, t, bulletOf(o, B), .08); fx.muzzle(b, d, o.guard ? .45 : .6); S.play('g-enemy', o.pos, o.guard ? .3 : .45, o.guard ? 1.25 : .95, .04);
-    if (h) { e.copy(b).addScaledVector(d, t); fx.spark(e.x, e.y, e.z, UP, 3, 1); const was = h.alive; B.dent(h, b, d, e, .34); B.hurt(h, 4, o, e, 'hit'); if (was && !h.alive && o.guard && !h.drone) o.owner.kills++; }
+    if (h) { e.copy(b).addScaledVector(d, t); fx.spark(e.x, e.y, e.z, UP, 3, 1); const was = h.alive; B.dent(h, b, d, e, .34); B.hurt(h, o.mob ? 2 : 4, o, e, 'hit'); if (was && !h.alive && o.guard && !h.drone) o.owner.kills++; }
   }
 }

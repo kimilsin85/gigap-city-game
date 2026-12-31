@@ -11,6 +11,7 @@ import * as Nest from './nest.js';
 import { Drones } from './drones.js';
 import { Dents } from './dents.js';
 import { Waves } from './wave.js';
+import { ATK, DEF } from './scrap.js';
 import { Range, COUNT } from './range.js';
 import * as S from './sound.js';
 
@@ -62,7 +63,7 @@ export class Battle {
   finishBoss(killed) { if (this.over) return; if (this.wave) { if (!killed) this.boss.s = TOTAL - .1; return; } this.over = true; this.killed = killed; this.won = (this.boss.team === 0) !== killed; this.on.end?.(); }
   foes(m) { if (this.wave) { const L = this.soft(); return this.boss?.alive && !m.team ? [...L, this.boss] : L; } return this.boss?.alive && this.boss.team !== m.team ? [...this.mechs, ...this.drones, this.boss] : this.drones.some(o => o.big) ? this.soft() : this.mechs; }
   soft() { return this.drones.length ? [...this.mechs, ...this.drones] : this.mechs; } // 폭발과 불길이 닿는 대상
-  hurtDrone(m, amt, by) { if (!m.alive || this.over) return; const mine = m.big && m.owner.pilot === m; if (mine && by.bot) amt *= LV[this.level].dmg; m.hp -= amt; m.hurt = .12; if (mine) { m.owner.shake = Math.min(1, m.owner.shake + amt / 60); this.on.hurt?.(amt, this.src || by, m); } if (by.dealt !== undefined) by.dealt += amt; if (by.me) this.on.hit?.(amt, false, m); if (m.hp <= 0 && m.big) { Nest.lost(this, m, 'shot'); if (by.me) this.on.kill?.(m, by); return; } if (m.hp <= 0) { m.alive = false; this.fx.boom(m.pos.x, m.pos.y + .5, m.pos.z, .9); S.dronePop(m.pos, by.me ? 1.35 : 1); if (by.me) this.on.kill?.(m, by); } }
+  hurtDrone(m, amt, by) { if (!m.alive || this.over) return; const mine = m.big && m.owner.pilot === m; if (mine && by.bot) amt *= LV[this.level].dmg * (m.owner.fwT > 0 ? DEF : 1); m.hp -= amt; m.hurt = .12; if (mine) { m.owner.shake = Math.min(1, m.owner.shake + amt / 60); this.on.hurt?.(amt, this.src || by, m); } if (by.dealt !== undefined) by.dealt += amt; if (by.me) this.on.hit?.(amt, false, m); if (m.hp <= 0 && m.big) { Nest.lost(this, m, 'shot'); if (by.me) this.on.kill?.(m, by); return; } if (m.hp <= 0) { m.alive = false; this.fx.boom(m.pos.x, m.pos.y + .5, m.pos.z, .9); S.dronePop(m.pos, by.me ? 1.35 : 1); if (by.me) this.on.kill?.(m, by); } }
   center(m, o) { if (m.boss) return o.copy(m.body); return o.copy(m.pos).setY(m.pos.y + this.tall(m) * .58); }
   tall(m) { return m.cls.nest ? m.cls.h - (m.dock ? 0 : 1.4) - m.sg * .8 : m.cls.h; } // 드론을 떼고 엎드리면 낮아진다
   fwd(yaw, pitch, o) { const k = Math.cos(pitch); return o.set(-Math.sin(yaw) * k, Math.sin(pitch), -Math.cos(yaw) * k); }
@@ -190,6 +191,7 @@ export class Battle {
     if (m.hp <= 0) { m.hp = 0; m.alive = false; if (by.kills !== undefined) by.kills++; this.on.kill?.(m, by); S.play('g-boombig', null, 1, .5); this.finishBoss(true); }
   }
   hurt(m, amt, by, at, how) {
+    if (by?.atT > 0) amt *= ATK; if (m.fwT > 0) amt *= DEF; // 생존 아이템: 공격력 증가, 방화벽
     if (m.boss) return this.hurtBoss(m, amt, by, how); if (m.drone) return by && this.hurtDrone(m, amt, by);
     if (!m.alive || m.safe > 0 || this.over) return; let crit = false; if (by?.pw) amt *= by.pw;
     if (by) {
@@ -322,7 +324,7 @@ export class Battle {
     const A = m.ai, k = m.ctl, L = LV[this.level], me = m.cls, P = m.pos; A.t -= dt; A.sideT -= dt;
     if (A.t <= 0) {
       A.t = .16 + Math.random() * .08; let best = null, q = 1e9;
-      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team) continue; if (t.low && t.pos.distanceTo(P) > 30) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
+      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team) continue; if (t.low && t.pos.distanceTo(P) > 30) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.mob ? 2.8 : t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
       if (best) { if (best !== A.tgt) { A.see = L.react * rand(.6, 1.4); A.tgt = best; } A.vis = 1; best.spot = Math.max(best.spot, .5); A.px = best.pos.x; A.pz = best.pos.z; } else { A.vis = 0; if (A.tgt && !A.tgt.alive) A.tgt = null; }
       A.low = m.hp < me.hp * (A.low ? .85 : .3) && this.level > 0 && !(this.wave && m.team);
       if (Math.hypot(P.x - A.lx, P.z - A.lz) < .5) { if (++A.stuck > 6) { A.path = null; A.stuck = 0; A.hop = .5; A.side *= -1; } } else A.stuck = 0; A.lx = P.x; A.lz = P.z; A.re = (A.re || 0) - 1;
