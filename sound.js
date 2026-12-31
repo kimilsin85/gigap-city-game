@@ -44,7 +44,7 @@ function blip(pos, vol, f, key, d = .5) {
 const env = (a, t, v, d) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); g.connect(a); return g; };
 const nz = (g, t, d, type, f, q = 1, rate = 1) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; s.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(g); s.start(t, Math.random()); s.stop(t + d); return b; };
 const osc = (g, t, d, type, f0, f1) => { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); o.connect(g); o.start(t); o.stop(t + d); };
-// 발소리: 쇠 발바닥과 관절 녹음을 왼발, 오른발로 번갈아. 무거운 기체일수록 크고 낮다
+// 발소리: 착지 소리를 짧게 줄인 것을 왼발, 오른발로 번갈아. 무거운 기체일수록 크고 낮다
 export const step = (pos, v, w = 1, side = 0) => play(side ? 'st-r' : 'st-l', pos, v * (.72 + w * .28), 1.24 - w * .27, .02);
 export const land = pos => blip(pos, .9, (a, t) => { osc(env(a, t, 1.2, .4), t, .4, 'sine', 90, 26); nz(env(a, t, .8, .3), t, .3, 'lowpass', 500); }, 'land', 0.45);
 export const clang = (pos, v = .4) => blip(pos, v, (a, t) => { for (const f of [410, 1130, 1870]) osc(env(a, t, .22, .14), t, .14, 'triangle', f * (.9 + Math.random() * .2), f * .8); nz(env(a, t, .3, .05), t, .05, 'highpass', 2500); }, 'clang', 0.2);
