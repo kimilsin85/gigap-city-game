@@ -10,7 +10,7 @@ class Spring { constructor(k, z = .8) { this.x = this.v = 0; this.k = k; this.c 
 const KICK = { // 총마다: 화면 들림, 좌우, 기울기, 총 밀림, 총 들림, 불꽃 크기, 화면 뒤로 밀림
   gun: [.2, .14, .16, 1.6, 2.4, .68, 0], siege: [.1, .13, .2, 1.4, 1.5, .85, 0], cannon: [2.3, .5, 1.1, 8.5, 9, 1.6, 9], rail: [2.7, .4, .8, 9, 7, 1.55, 7], laser: [1.9, .35, .7, 7.5, 6, 1.5, 6], flame: [.025, .06, .05, .12, .1, 0, 0], rocket: [.35, .3, .7, 0, 0, 0, 1.6], missile: [.25, .25, .5, 0, 0, 0, 1.2],
 };
-const HEAVY = { falcon: .65, bear: 1.45, heron: .7, rhino: 1, otter: .85, turtle: 1.4, proxy: 1.1 };
+export const HEAVY = { falcon: .65, bear: 1.45, heron: .7, rhino: 1, otter: .85, turtle: 1.4, proxy: 1.1 };
 const RELOAD = { gun: [.16, .5, .82], cannon: [.2, .56, .84], rail: [.18, .55, .86], laser: [.18, .54, .84], flame: [.16, .52, .84] }; // 빼기, 끼우기, 마무리 시점
 
 export class Feel {
@@ -71,7 +71,7 @@ export class Feel {
   // 들이받기. 내가 박으면 멈칫하며 앞으로 쏠리고, 내가 받히면 화면이 크게 꺾인다
   ram(mine, r) { const s = this.sp, a = this.amount * (this.tp ? .8 : 1); this.stop = Math.max(this.stop, .1); this.buzz(70); s.r.push((mine ? rand(-1, 1) * 1.4 : -r * 6) * a); s.p.push((mine ? -1.8 : 2.6) * a); s.b.push((mine ? -5 : 6) * a); s.hy.push(-3.2 * a); s.d.push(-5 * a); s.z.push(7); s.l.push(7); this.white = Math.max(this.white, mine ? .1 : .3); if (mine) { this.pop = 1.8; this.sp.g.push(4); } }
   // 기체 무게: 걸음마다 조종석이 내려앉고, 착지하면 화면이 눌린다
-  step(m) { const w = HEAVY[m.cls.id] * (m.boosting ? .4 : 1), a = this.amount * (this.tp ? .5 : 1); this.foot = -(this.foot || 1); this.sp.d.push(-2.3 * w * a); this.sp.r.push(this.foot * .22 * w * a); this.sp.n.push(.1 * w * a); this.sp.hy.push(-.45 * w * a); this.sp.z.push(.5 * w); this.sp.l.push(.5 * w); S.stomp(w); if (w > 1) this.buzz(8); }
+  step(m) { const w = HEAVY[m.cls.id] * (m.boosting ? .4 : 1), a = this.amount * (this.tp ? .5 : 1); this.foot = -(this.foot || 1); this.sp.d.push(-2.3 * w * a); this.sp.r.push(this.foot * .22 * w * a); this.sp.n.push(.1 * w * a); this.sp.hy.push(-.45 * w * a); this.sp.z.push(.5 * w); this.sp.l.push(.5 * w); if (w > 1) this.buzz(8); }
   land(v, m) { const w = HEAVY[m.cls.id], k = clamp(-v / 16, .3, 1.5), a = this.amount * (this.tp ? .6 : 1); this.sp.d.push(-11 * k * Math.sqrt(w) * a); this.sp.n.push(-1.5 * k * a); this.sp.hy.push(-3 * k * a); this.sp.g.push(-3.2 * k); this.sp.l.push(1.5 * k); S.stomp(1.3 + k * w); this.buzz(20 + k * 30); }
   boost(m, r) { const a = this.amount; if (r !== undefined) { this.sp.r.push(-r * 2.4 * a); this.sp.hx.push(-r * 2 * a); this.sp.b.push((1 - Math.abs(r)) * 3 * a); this.buzz(30); } this.sp.b.push(2.6 * a); this.sp.n.push(.5 * a); this.sp.z.push(2.4); this.sp.l.push(2.4); this.sp.hy.push(-.7 * a); }
   // 맞았을 때. r은 오른쪽이 +, f는 앞이 +

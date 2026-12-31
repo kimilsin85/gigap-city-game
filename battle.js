@@ -10,6 +10,7 @@ import { bulletOf } from './fx.js';
 import * as Nest from './nest.js';
 import { Drones } from './drones.js';
 import { Dents } from './dents.js';
+import { HEAVY } from './feel.js';
 import { Waves } from './wave.js';
 import { ATK, DEF } from './scrap.js';
 import { Range, COUNT } from './range.js';
@@ -294,7 +295,7 @@ export class Battle {
     this.shell.count = n; this.shell.instanceMatrix.needsUpdate = this.shell.instanceColor.needsUpdate = true;
   }
   fxMech(m, dt) {
-    if (m.rig.stepped) { if (m.me) this.on.step?.(); S.step(m.me ? null : m.pos, m.me ? .32 : .55, m.cls.id === 'bear' ? 1.3 : 1); if (!m.me) this.fx.dust(m.pos.x, m.pos.y, m.pos.z, .5); if (m.me) m.shake = Math.max(m.shake, .07); }
+    if (m.rig.stepped) { if (m.me) this.on.step?.(); S.step(m.me ? null : m.pos, m.me ? .55 : .8, HEAVY[m.cls.id], Math.floor(m.rig.phase * 2) & 1); if (!m.me) this.fx.dust(m.pos.x, m.pos.y, m.pos.z, .5); if (m.me) m.shake = Math.max(m.shake, .07); }
     // 부스터: 걸을 때는 작게, 부스터를 쓰면 길게 뿜는다. 등과 다리에서 나온다
     const sv = Math.hypot(m.vel.x, m.vel.z), want = m.boosting || m.jet ? 1 : sv > 2 ? .2 + .16 * Math.min(1, sv / m.cls.speed) : 0; m.th = (m.th || 0) + (want - (m.th || 0)) * Math.min(1, dt * (want > .5 ? 14 : 6));
     if (m.th > .04 && !(m.me && this.firstPerson)) {
