@@ -50,7 +50,7 @@ export const CLASSES = [
     main: { name: '20mm 기관총', kind: 'gun', dmg: 8, rate: .0846, tw: .14, mag: 80, reload: 1.1, spread: .013, range: 130 },
     siege: { name: '시즈 기관총', kind: 'gun', dmg: 7, rate: .0385, tw: .19, mag: 500, reload: 3, spread: .011, range: 170 },
     sub: { name: '시즈 모드', kind: 'siege', cd: 0 },
-    pod: { name: '유도탄 8연장', kind: 'missile', n: 8, top: true, dmg: 50.7, cd: 8, splash: 5.25 },
+    pod: { name: '유도탄 6연장', kind: 'missile', n: 6, top: true, dmg: 50.7, cd: 8, splash: 5.25 },
     legs: { n: 4, a: 1.3, b: 1.7, hip: 1.9, w: .95, bend: 1, stride: 1.05, foot: .14 },
   },
   {
