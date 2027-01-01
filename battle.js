@@ -13,29 +13,32 @@ import { Dents } from './dents.js';
 import { HEAVY } from './feel.js';
 import { Waves } from './wave.js';
 import { Talk } from './say.js';
+import { Tactics } from './tactics.js';
 import { ATK, DEF } from './scrap.js';
 import { Range, COUNT } from './range.js';
 import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), e = V(), UP = new THREE.Vector3(0, 1, 0);
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
+const OVERS = new Set(['heron', 'turtle', 'proxy']), SEP = { x: 0, z: 0 };
 const NAMES = ['까치', '번개', '돌쇠', '보라매', '여울', '한울', '솔개', '가온', '마루', '두루', '바우', '미르', '새벽', '단비', '노을', '하랑', '강철', '벼락', '도담', '아라', '해일', '송골', '무쇠', '이든', '산들', '너울', '차돌', '회오리', '별똥', '우레', '온새', '칼바람'];
 const LV = [ // 난이도: 조준 오차, 회전 속도, 반응 시간, 피해 배율
   { err: .085, turn: 1.7, react: 1.0, dmg: .45 }, { err: .05, turn: 2.4, react: .6, dmg: .7 }, { err: .026, turn: 3.4, react: .32, dmg: 1 },
 ];
+const WANT = { falcon: 30, bear: 36, heron: 72, rhino: 7, otter: 24, turtle: 50, proxy: 48 }; // AI가 지키려는 거리(m)
 const SHOVE = { falcon: 31, bear: 20, heron: 29, rhino: 23, otter: 28, turtle: 18, proxy: 19 }; // 들이받혔을 때 밀리는 세기. 무거울수록 덜 밀린다
 const MISSILE = new THREE.Color('#c9c6bd');
 
 const hM = new THREE.Matrix4(), hO = new THREE.Vector3(), hD = new THREE.Vector3(), hP = new THREE.Vector3();
 export class Battle {
   constructor(scene, fx, renderer, mat) {
-    this.scene = scene; this.fx = fx; this.R = renderer; this.mechs = []; this.shots = []; this.debris = []; this.drones = []; this.score = [0, 0]; this.time = 0; this.haze = 0; this.level = 1; this.on = {}; this.over = true; this.talk = new Talk(this);
+    this.scene = scene; this.fx = fx; this.R = renderer; this.mechs = []; this.shots = []; this.debris = []; this.drones = []; this.score = [0, 0]; this.time = 0; this.haze = 0; this.level = 1; this.on = {}; this.over = true; this.talk = new Talk(this); this.tac = new Tactics(this);
     this.shell = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .16, .9, 7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 220);
     this.shell.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(660), 3); this.shell.count = 0; this.shell.frustumCulled = false; scene.add(this.shell); this.air = new Drones(scene, mat, this); this.dents = new Dents(scene); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion();
   }
   start({ size, level, cls, limit, goal, auto, boss, bossMat, who, wave, range }) {
     this.range = range ? new Range(this) : null;
-    this.talk.clear(); this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.fx.di = this.fx.dec.count = 0;
+    this.talk.clear(); this.tac.clear(); this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.fx.di = this.fx.dec.count = 0;
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new ({ asura: Asura, bulgasari: Bulgasari }[who] || Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
     this.mechs.length = this.shots.length = this.debris.length = 0; this.score = [0, 0]; this.level = level; this.left = limit; this.goal = goal; this.over = false; this.time = 0;
     const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1]; mix[Math.random() < .5 ? 2 : 4] = 6; // 한 자리는 드론형이 맡는다
@@ -53,7 +56,7 @@ export class Battle {
     m.pos.set(s * (73 + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
     if (this.range) this.range.spawn(m); else if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
     Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, rc: 0, rq: 0, rn: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
-    m.ai.path = null; m.ai.tgt = null;
+    m.ai.path = null; m.ai.tgt = null; m.ai.way = null; m.ai.back = m.ai.rear = m.ai.eng = 0; m.ai.hp0 = m.hp; if (OVERS.has(cl.id)) m.ai.role = 'over'; else if (m.ai.role === 'over' || m.ai.role === 'flank') m.ai.role = 'front';
   }
   // 보스 모드 출격: 호위는 보스 뒤, 공격은 앞쪽 거리나 옥상
   bossSpawn(m) {
@@ -71,7 +74,7 @@ export class Battle {
   fwd(yaw, pitch, o) { const k = Math.cos(pitch); return o.set(-Math.sin(yaw) * k, Math.sin(pitch), -Math.cos(yaw) * k); }
 
   update(dt) {
-    this.talk.update(dt); this.haze = MAP === 'mars' ? stormAt(this.time) : 0; // 모래 폭풍: 봇과 유도탄이 보는 거리도 줄어든다
+    this.talk.update(dt); this.tac.update(dt); this.haze = MAP === 'mars' ? stormAt(this.time) : 0; // 모래 폭풍: 봇과 유도탄이 보는 거리도 줄어든다
     if (!this.over) { this.time += dt; this.left -= dt; if (this.range) this.range.update(dt); else if (this.wave) this.wave.update(dt); else if (this.boss) { if (this.left <= 0) this.finishBoss(false); } else if (this.left <= 0 || Math.max(...this.score) >= this.goal) { this.over = true; this.on.end?.(); } }
     for (const m of this.mechs) {
       if (!m.alive) { m.wait -= dt; if (m.wait <= 0 && !this.over && (!m.me || m.ready || m.bot)) { this.spawn(m); if (m.me) this.on.spawn?.(); } continue; }
@@ -325,28 +328,32 @@ export class Battle {
   think(m, dt) {
     const A = m.ai, k = m.ctl, L = LV[this.level], me = m.cls, P = m.pos; A.t -= dt; A.sideT -= dt;
     const od = this.talk.orderFor(m), an = od === 'keep' ? this.talk.anchor() : null, off = an ? Math.hypot(an.x - P.x, an.z - P.z) : 0; // 내가 말한 지시: go 공격, keep 수비
+    const want = WANT[me.id], tac = !m.me && !od && this.tac.on;
     if (A.t <= 0) {
       A.t = .16 + Math.random() * .08; let best = null, q = 1e9;
-      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team ) continue; if (t.low && t.pos.distanceTo(P) > 30) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.mob && !this.boss?.alive ? 1.3 : t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1) * (od === 'go' && (t.boss || t === this.talk.focus()) ? .35 : 1) + (t.mob && this.boss?.alive ? 95 : 0); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
+      for (const t of this.foes(m)) { if (!t.alive || t.team === m.team ) continue; if (t.low && t.pos.distanceTo(P) > 30 || this.tac.unseen(m, t)) continue; const r = (t.boss ? Math.max(40, t.dist(m.eye)) : t.pos.distanceTo(P) * (t.mob && !this.boss?.alive ? 1.3 : t.drone && !t.big ? 1.3 : 1)) * (t === A.tgt ? .7 : 1) * (t.hp < t.cls.hp * .4 ? .8 : 1) * (t.mark > 0 ? .75 : 1) * (od || m.me ? 1 : this.tac.share(m, t)) * (od === 'go' && (t.boss || t === this.talk.focus()) ? .35 : 1) + (t.mob && this.boss?.alive ? 95 : 0); if (r < (t.boss ? 115 - this.haze * 45 : 115 - this.haze * 73) && r < q) { this.center(t, a); if (sees(m.eye, a)) { q = r; best = t; } } }
       if (best) { if (best !== A.tgt) { A.see = L.react * rand(.6, 1.4); A.tgt = best; } A.vis = 1; best.spot = Math.max(best.spot, .5); A.px = best.pos.x; A.pz = best.pos.z; } else { A.vis = 0; if (A.tgt && !A.tgt.alive) A.tgt = null; }
       A.low = m.hp < me.hp * (A.low ? .85 : od === 'go' ? .12 : .3) && this.level > 0 && !(this.wave && m.team);
       if (Math.hypot(P.x - A.lx, P.z - A.lz) < .5) { if (++A.stuck > 6) { A.path = null; A.stuck = 0; A.hop = .5; A.side *= -1; } } else A.stuck = 0; A.lx = P.x; A.lz = P.z; A.re = (A.re || 0) - 1;
       if (!A.path || A.re <= 0) { // 갈 곳 정하기: 수리, 추격, 전선
         const W1 = me.id === 'otter' && !A.low ? this.mechs.reduce((u, v) => { if (!v.alive || v === m || v.team !== m.team) return u; const r = v.pos.distanceTo(P) + v.hp / v.cls.hp * 40; return r < u[0] ? [r, v] : u; }, [80, null])[1] : null;
-        let x, z, yy = 0; if (W1) { x = W1.pos.x + rand(-6, 6); z = W1.pos.z + rand(-6, 6); yy = W1.pos.y; } else if (A.low) { const p = pads.reduce((u, v) => Math.hypot(v.x - P.x, v.z - P.z) < Math.hypot(u.x - P.x, u.z - P.z) ? v : u); x = p.x; z = p.z; if (Math.hypot(x - P.x, z - P.z) < 3) { A.path = null; A.re = 10; A.hold = 1; } }
+        let x, z, yy = 0, gl; if (W1 && !(A.way && !od)) { x = W1.pos.x + rand(-6, 6); z = W1.pos.z + rand(-6, 6); yy = W1.pos.y; } else if (A.low) { const p = pads.reduce((u, v) => Math.hypot(v.x - P.x, v.z - P.z) < Math.hypot(u.x - P.x, u.z - P.z) ? v : u); x = p.x; z = p.z; if (Math.hypot(x - P.x, z - P.z) < 3) { A.path = null; A.re = 10; A.hold = 1; } }
         else if (an) { const w = (m.id * 2.4) % 6.283, l = 9 + m.id % 3 * 4; x = an.x + Math.cos(w) * l; z = an.z + Math.sin(w) * l; yy = an.y; if (off < 17) { A.path = null; A.re = 6; A.hold = 1; } }
         else if (od && !this.wave && !(this.boss?.alive && this.boss.team !== m.team)) { const t = this.talk.focus(); x = t ? t.pos.x + rand(-7, 7) : 0; z = t ? t.pos.z + rand(-7, 7) : 0; yy = t ? t.pos.y : 0; }
+        else if (!m.me && !od && (gl = this.tac.goal(m, want))) { x = gl.x; yy = gl.y; z = gl.z; }
         else if (this.boss?.alive) { [x, yy, z] = this.bossGoal(m); }
         else if (A.tgt) { x = A.px; z = A.pz; } else if (this.wave && !m.team && this.me.alive) { x = this.me.pos.x + rand(-13, 13); z = this.me.pos.z + rand(-13, 13); yy = this.me.pos.y; } else { const E = this.mechs.filter(t => t.alive && t.team !== m.team), t = E[(m.id * 7 + Math.floor(this.time / 14)) % (E.length || 1)]; x = t ? t.pos.x + rand(-12, 12) : 0; z = t ? t.pos.z + rand(-12, 12) : 0; if (me.id === 'heron' && !this.wave) { x = x * .35 + (m.team ? 26 : -26); } }
         if (!A.hold) { A.path = findPath(P.x, P.z, x, z, P.y, yy); A.i = 1; A.re = an ? 8 : od ? 12 : this.boss ? 30 : A.tgt ? 9 : this.wave ? 14 : 22; } A.hold = 0;
       }
     }
-    k.jump = 0; k.boost = 0; k.fire = 0; k.sub = 0; k.pod = 0; k.reload = 0; let gx = 0, gz = 0; const T = A.vis && A.tgt?.alive ? A.tgt : null, r = T ? (T.boss ? T.dist(m.eye) + 5 : T.pos.distanceTo(P)) : 0, leash = this.boss?.alive && m.team === this.boss.team && this.boss.pos.distanceTo(P) > (od === 'go' ? 75 : 40) || off > 24, want = { falcon: 30, bear: 36, heron: 72, rhino: 7, otter: 24, turtle: 50, proxy: 48 }[me.id];
+    k.jump = 0; k.boost = 0; k.fire = 0; k.sub = 0; k.pod = 0; k.reload = 0; let gx = 0, gz = 0; let T = A.vis && A.tgt?.alive ? A.tgt : null; if (T && tac && this.tac.quiet(m, T.boss ? 99 : T.pos.distanceTo(P))) T = null; const r = T ? (T.boss ? T.dist(m.eye) + 5 : T.pos.distanceTo(P)) : 0, leash = this.boss?.alive && m.team === this.boss.team && this.boss.pos.distanceTo(P) > (od === 'go' || A.way ? 75 : 40) || off > 24;
     const follow = () => { const p = A.path; if (!p || A.i >= p.length) { A.path = null; return; } cellPos(p[A.i], a); let x = a.x - P.x, z = a.z - P.z, l = Math.hypot(x, z); if (l < 1.7) { A.i++; } gx = x / (l || 1); gz = z / (l || 1); if (!T && p.length - A.i > 9 && m.boost > me.boostMax * .5) A.dash = 1; if (m.boost < me.boostMax * .15) A.dash = 0; if (A.dash) k.boost = 1; };
-    if (T && !(T.mob && this.boss?.alive) && !A.low && !leash && r < want * 1.35 && !(P.y > 3 && A.path)) {
+    if (T && !(T.mob && this.boss?.alive) && !A.low && !leash && r < want * 1.35 && !(P.y > 3 && A.path) && !(tac && this.tac.moving(m))) {
       if (A.sideT <= 0) { A.sideT = rand(.8, 2.4); A.side = Math.random() < .5 ? 1 : -1; A.dash = Math.random() < .35 ? 1 : 0; }
       const rr = Math.hypot(T.pos.x - P.x, T.pos.z - P.z) || 1, ux = (T.pos.x - P.x) / rr, uz = (T.pos.z - P.z) / rr, inw = r > want ? .5 : r < want * .55 ? -.7 : 0; gx = -uz * A.side + ux * inw; gz = ux * A.side + uz * inw; if (!okAt(P.x + gx * 3.5, P.z + gz * 3.5, P.y)) { A.side *= -1; gx = -gx; gz = -gz; if (!okAt(P.x + gx * 3.5, P.z + gz * 3.5, P.y)) gx = gz = 0; } if (A.dash && m.boost > 15) k.boost = 1; if (me.id === 'heron' && r > 40) { gx *= .3; gz *= .3; }
     } else follow();
+    if (tac && (gx || gz) && m.ground) { this.tac.apart(m, SEP); const x = gx + SEP.x * .9, z = gz + SEP.z * .9, l = Math.hypot(x, z); if (l > .3 && okAt(P.x + x / l * 3, P.z + z / l * 3, P.y)) { const n = Math.min(1, l); gx = x / l * n; gz = z / l * n; } }
+    if (tac && (A.way || A.back > 0) && m.boost > me.boostMax * .35 && !me.lift && !me.dash) k.boost = 1;
     if (me.id === 'rhino' && T && r < 40) k.boost = m.boost > 34 && (r > 15 || Math.random() < dt * .5) ? 1 : 0; if (me.lift) { k.boost = 0; if (T && r > 25 && m.ground && m.boost > 90 && Math.random() < dt * .12) A.hop = 1.2; } if (A.hop > 0) { A.hop -= dt; k.jump = 1; }
     if (me.id === 'otter' && m.see?.alive && (!T || r > 14 || m.see.hp < m.see.cls.hp * .5)) k.sub = 1;
     // 조준: 목표 쪽으로 정해진 속도로만 돌아 사람처럼 늦게 따라온다
