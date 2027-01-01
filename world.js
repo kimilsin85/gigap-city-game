@@ -10,6 +10,7 @@ import { rangeMap, rangePaint } from './range.js';
 export let W = 84, D = 54, MAP = '';       // 맵 절반 크기(m)
 export const SUN = new THREE.Vector3(-.62, .5, .42).normalize();
 export const boxes = [], pads = [], ramps = [], roofs = [];
+export const things = []; // 부서지는 물건. smash.js가 쓴다
 const CELL = 2, LAY = 3; let NX = 84, NZ = 54, NC = NX * NZ; // 길 찾기 격자. 한 칸에 최대 3개 층
 export const nav = { h: new Float32Array(0), ok: new Uint8Array(0) };
 
@@ -19,10 +20,12 @@ const mir = f => { f(1); f(-1); };          // 점대칭으로 양 팀 조건을
 export let root; export let forest = null; const LONG = { gangnam: 42, park: 48, mars: 48, tokyo: 48 }; // 긴 맵의 절반 너비
 export function buildWorld(top, tex, aniso, map = 'dock') {
   if (root) { top.remove(root); root.traverse(o => { if (o.geometry) { o.geometry.dispose(); if (o.material.userData.own) o.material.map?.dispose(); o.material.dispose(); } }); }
-  root = new THREE.Group(); top.add(root); const scene = root; seed = 7; MAP = map; boxes.length = pads.length = ramps.length = roofs.length = 0;
+  root = new THREE.Group(); top.add(root); const scene = root; seed = 7; MAP = map; things.length = boxes.length = pads.length = ramps.length = roofs.length = 0;
   W = LONG[map] ? 190 : 84; D = LONG[map] || 54; forest = null; const P = map === 'park', M = map === 'mars', trees = [], tufts = []; NX = W; NZ = D; NC = NX * NZ;
   const B = { wall: new Builder(1 / 9), cont: new Builder(1 / 3), side: new Builder(1 / 5), prop: new Builder(.25), glow: new Builder(.25), fac: new Builder(1 / 12.8), out: new Builder(1 / 12.8), glass: new Builder(1 / 12.8), glassO: new Builder(1 / 12.8), sign: new Builder(1), leaf: new Builder(.2), turf: new Builder(.2), water: new Builder(.1) };
   const solid = (x, z, w, d, h, y0 = 0, floor = 0) => boxes.push({ floor, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2 });
+  // 이 안에서 그린 꼭짓점과 충돌 상자를 한 물건으로 묶어 둔다
+  const brk = (kind, fn) => (...q) => { const L = Object.values(B), s = L.map(b => b.p.length), n = boxes.length; const r = fn(...q); const parts = []; L.forEach((b, i) => { if (b.p.length > s[i]) parts.push({ b, i: s[i] / 3, n: (b.p.length - s[i]) / 3 }); }); things.push({ kind, parts, boxes: boxes.slice(n), rub: rubble(kind, parts, B.prop) }); return r; };
   // 바닥에 닿는 쪽을 어둡게 해서 무게감을 준다
   const block = (b, x, z, w, d, h, c, y0 = 0, roof = c) => {
     const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2, ym = Math.min(h * .5, 2.6), V = (a, y, q) => new THREE.Vector3(a, y0 + y, q), k = tint(c, .5);
@@ -42,16 +45,16 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     }
   };
   const HAZ = [col('#e2b23a', .85), col('#22211f')], STL = col('#5c6166'), DK = col('#2b2d30'), CON = col('#b9b0a3'), LAMP = col('#ffd9a0', 6), WIN = col('#1d2730'), WLIT = col('#ffc27a', 3.2);
-  const barrier = (x, z, along) => {
+  const barrier = brk('barrier', (x, z, along) => {
     const w = along ? 1.5 : 6.5, d = along ? 6.5 : 1.5; solid(x, z, w, d, 2.4);
     along ? B.prop.box(1.5, 2.4, 6.5, CON, { x, y: 1.2, z, tx: .5, c: .1 }) : B.prop.box(6.5, 2.4, 1.5, CON, { x, y: 1.2, z, tz: .5, c: .1 });
     for (let i = 0; i < 6; i++) { const t = -2.7 + i * 1.08; along ? B.prop.box(.84, .35, 1.08, HAZ[i % 2], { x, y: 2.28, z: z + t, c: 0 }) : B.prop.box(1.08, .35, .84, HAZ[i % 2], { x: x + t, y: 2.28, z, c: 0 }); }
-  };
-  const car = (x, z, r, c) => { // 사람 크기의 차: 기체가 얼마나 큰지 보여 준다
+  });
+  const car = brk('car', (x, z, r, c) => { // 사람 크기의 차: 기체가 얼마나 큰지 보여 준다
     const q = new Builder(.25); q.box(1.75, .6, 4.2, c, { y: .62, c: .14 }).box(1.5, .55, 2.1, tint(c, .8), { y: 1.15, z: .15, c: .1, tx: .8, tz: .7 }).box(1.54, .36, 1.75, WIN, { y: 1.16, z: .15, c: .04, tx: .84, tz: .8 });
     for (const a of [-1, 1]) for (const e of [-1.35, 1.35]) q.cyl(.33, .33, .22, DK, { x: a * .82, y: .33, z: e, ry: Math.PI / 2, n: 9 });
     merge(B.prop, q, new THREE.Matrix4().makeRotationY(r).setPosition(x, 0, z));
-  };
+  });
 
   // 창문이 있는 건물. 옆면은 외벽 그림, 지붕은 콘크리트와 난간
   const tower = (b, x, z, w, d, h, c, det) => {
@@ -62,13 +65,13 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     if (det) { B.far.box(w * .3, 2.6, d * .3, r, { x: x + w * .18, y: h + 1.8, z: z - d * .15, c: 0 }); if (rnd() < .5) B.far.cyl(1.3, 1.3, 2.6, tint(c, .5), { x: x - w * .22, y: h + 2.6, z: z + d * .2, up: 1, n: 10 }); for (let i = 0; i < 3; i++) B.far.box(.12, 3 + rnd() * 4, .12, r, { x: x + (rnd() - .5) * w * .7, y: h + 2.4, z: z + (rnd() - .5) * d * .7, c: 0 }); }
   };
   B.far = new Builder(.12); B.trim = new Builder(.25); B.rock = new Builder(1 / 7); B.sand = new Builder(1 / 5); B.dome = new Builder(.1); B.frame = new Builder(.25); const cliff = {};
-  const bus = (x, z) => { // 버려진 버스: 엄폐물
+  const bus = brk('bus', (x, z) => { // 버려진 버스: 엄폐물
     solid(x, z, 11.4, 2.9, 3.3); const c = col('#8f8a72', .9), q = B.prop; q.box(11.2, 2.3, 2.7, c, { x, y: 1.75, z, c: .16 }).box(11, .5, 2.6, col('#c4bea8', .9), { x, y: 3.05, z, c: .16, tz: .85 }).box(11.24, .22, 2.74, col('#5c4632'), { x, y: 1.35, z, c: 0 });
     for (let i = 0; i < 7; i++) q.box(1.22, .85, 2.76, WIN, { x: x - 4.3 + i * 1.42, y: 2.25, z, c: 0 }); q.box(11.26, .95, 2.2, WIN, { x, y: 2.2, z, c: 0 });
     for (const a of [-3.9, 3.4]) for (const e of [-1.2, 1.2]) q.cyl(.52, .52, .34, DK, { x: x + a, y: .52, z: z + e, n: 14 }); q.box(2.2, .3, 1.6, STL, { x: x - 2, y: 3.4, z, c: .05 });
-  };
+  });
 
-  if (map === 'gangnam') gangnam({ B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D }); else if (map === 'tokyo') tokyo({ B, solid, tower, barrier, car, bus, boxes, ramps, pads, roofs, rnd, W, D }); else if (P) park({ B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts }); else if (M) mars(Object.assign(cliff, { B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D })); else {
+  if (map === 'gangnam') gangnam({ brk, B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D }); else if (map === 'tokyo') tokyo({ brk, B, solid, tower, barrier, car, bus, boxes, ramps, pads, roofs, rnd, W, D }); else if (P) park({ brk, B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts }); else if (M) mars(Object.assign(cliff, { brk, B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D })); else {
   if (map === 'range') rangeMap({ B, solid, block, container, barrier, STL, HAZ, LAMP, DK }); else {
   // 가운데 단과 경사로
   solid(0, 0, 24, 16, 4, 0, 1); block(B.wall, 0, 0, 24, 16, 4, col('#c9c0b2'));
@@ -109,7 +112,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     B.prop.box(12, 1, 1, col('#7d6a4c'), { x: 0, y: 9, z: 35 * s, c: .1 }).box(15, .5, .5, col('#66563f'), { x: 0, y: 14.5, z: 35 * s, c: 0, rz: .9 });
     // 가로등
     for (const [a, b] of [[-26, 6], [-50, -26], [-50, 24], [-10, -30], [-70, 24]]) {
-      x = a * s; z = b * s; B.prop.cyl(.09, .16, 8, STL, { x, y: 4, z, up: 1, n: 6 }).box(2.4, .14, .2, STL, { x: x + s, y: 8, z, c: 0 }); B.glow.box(1, .1, .34, LAMP, { x: x + 1.7 * s, y: 7.9, z, c: 0 });
+      x = a * s; z = b * s; brk('lamp', () => { B.prop.cyl(.09, .16, 8, STL, { x, y: 4, z, up: 1, n: 6 }).box(2.4, .14, .2, STL, { x: x + s, y: 8, z, c: 0 }); B.glow.box(1, .1, .34, LAMP, { x: x + 1.7 * s, y: 7.9, z, c: 0 }); })();
     }
     // 수리 지점
     pads.push({ x: -36 * s, z: 47 * s, r: 5 });
@@ -118,7 +121,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     car(-47 * s, 45 * s, .4, col('#c9c4ba')); car(-24 * s, 30 * s, 1.9, col('#a03a2e')); car(-66 * s, 22 * s, 0, col('#c79a3a')); car(-62 * s, -28 * s, 2.7, col('#6b6f72'));
     // 자잘한 상자와 드럼통
     for (const [a, b] of [[-26, -20.2], [-46, 21], [-53, -35], [-8, 25], [-68, 9], [-19, 28]]) for (let i = 0; i < 4; i++) {
-      const ox = a * s + (rnd() - .5) * 3, oz = b * s + (rnd() - .5) * 3; i % 2 ? B.prop.cyl(.3, .3, .9, col(['#a5462f', '#4a6a7a', '#c0912f'][i % 3]), { x: ox, y: .45, z: oz, up: 1, n: 10 }) : B.prop.box(1, .9, 1, col('#8a6b48'), { x: ox, y: .45, z: oz, ry: rnd() * 3, c: .05 });
+      const ox = a * s + (rnd() - .5) * 3, oz = b * s + (rnd() - .5) * 3; brk(i % 2 ? 'drum' : 'box', () => i % 2 ? B.prop.cyl(.3, .3, .9, col(['#a5462f', '#4a6a7a', '#c0912f'][i % 3]), { x: ox, y: .45, z: oz, up: 1, n: 10 }) : B.prop.box(1, .9, 1, col('#8a6b48'), { x: ox, y: .45, z: oz, ry: rnd() * 3, c: .05 }))();
     }
   });
   // 크레인 가로보와 매달린 컨테이너
@@ -145,9 +148,10 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   }
   // 멀리 보이는 도시와 크레인
 
+  extras(map, B, brk);
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, ...o });
   const T = (n, srgb) => { const t = tex[n]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const add = (b, m, sh = true) => { if (!b.p.length) return; const g = b.geometry(), o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = sh; o.matrixAutoUpdate = false; scene.add(o); return o; };
+  const add = (b, m, sh = true) => { if (!b.p.length) return; const g = b.geometry(), o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = sh; o.matrixAutoUpdate = false; scene.add(o); b.mesh = o; return o; };
   add(B.wall, std({ map: T('wall', 1), normalMap: T('wall_n') })); add(B.cont, std({ map: T('container', 1), normalMap: T('container_n'), roughness: .62, metalness: .25 }));
   add(B.side, std({ map: T('siding', 1), normalMap: T('siding_n'), roughness: .7, metalness: .2 })); add(B.prop, std({ map: T('paint', 1), roughness: .68, metalness: .15 })); { const t = add(B.trim, std({ map: T('paint', 1), roughness: .68, metalness: .15 }), false); if (t) t.receiveShadow = true; } // 잔 장식은 그림자를 만들지 않아 가볍다
   add(B.glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false); add(B.far, std({ roughness: 1 }), false); const fm = std({ map: T('facade', 1), normalMap: T('facade_n'), roughness: .85 }); add(B.fac, fm); add(B.out, fm, false);
@@ -156,6 +160,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     const rm = std({ map: T('cliff', 1), normalMap: T('cliff_n'), roughness: .96 }); add(B.rock, rm); add(B.sand, std({ map: T('mars', 1), normalMap: T('mars_n'), color: new THREE.Color(2.15, 2.2, 1.85), roughness: 1 })); add(B.frame, std({ roughness: .6, metalness: .3 })); const c = new THREE.Mesh(cliff.cliff, rm); c.castShadow = c.receiveShadow = true; scene.add(c);
     const d = new THREE.Mesh(B.dome.geometry(), new THREE.MeshStandardMaterial({ color: '#e8c8b0', roughness: .06, metalness: .55, envMapIntensity: 1.5, transparent: true, opacity: .3, depthWrite: false })); d.renderOrder = 2; scene.add(d);
   }
+  if (!LONG[map] && B.leaf.p.length) add(B.leaf, std({ roughness: 1 }));
   if (LONG[map]) { const gm = std({ map: T('glass', 1), normalMap: T('glass_n'), roughness: .28, metalness: .35 }); add(B.glass, gm); add(B.glassO, gm, false); add(B.leaf, std({ roughness: 1 })); if (map === 'gangnam' || map === 'tokyo') { const st = signTexture(map === 'tokyo' ? JP : 0); st.anisotropy = aniso; const sm = new THREE.MeshBasicMaterial({ map: st, vertexColors: true }); sm.userData.own = 1; add(B.sign, sm, false); } }
 
   // 바닥
@@ -163,7 +168,36 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   const gm = M ? std({ map: T('mars', 1), normalMap: T('mars_n'), vertexColors: false, color: new THREE.Color(2.15, 2.2, 1.85), roughness: 1 }) : P ? std({ map: T('grass', 1), normalMap: T('grass_n'), vertexColors: false, color: '#c4cc96', roughness: 1 }) : std({ map: T('ground', 1), normalMap: T('ground_n'), vertexColors: false, color: '#b2aa98', roughness: .8 }); if (P) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.5, uv.getY(i) * 1.5); const gr = new THREE.Mesh(g, gm); gr.receiveShadow = true; scene.add(gr);
   scene.add(groundPaint(aniso, map));
   if (P) forest = new Forest(scene, tex.trees, { leaf: T('leaf', 1), bark: T('bark', 1) }, trees, tufts);
+  // 물건마다 꼭짓점 범위를 실제 그림에 잇고 크기를 잰다
+  for (const t of things) {
+    const lo = t.lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = t.hi = new THREE.Vector3(-1e9, -1e9, -1e9), F = t.foot = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }, v = new THREE.Vector3(); if (t.tree) { const q = t.tree; lo.set(q.x - .8, 0, q.z - .8); hi.set(q.x + .8, q.H * .8, q.z + .8); t.m0 = q.m.clone(); t.leaf = new THREE.Color(q.k === 'pine' ? '#6f8a5a' : '#b59a48'); Object.assign(F, { x0: q.x - .5, x1: q.x + .5, z0: q.z - .5, z1: q.z + .5 }); t.c = lo.clone().add(hi).multiplyScalar(.5); continue; }
+    if (t.rub) { const r = t.rub, g = r.b.mesh.geometry.attributes; r.pos = g.position; r.nor = g.normal; r.col = g.color; r.mesh = r.b.mesh; delete r.b; }
+    t.parts = t.parts.filter(r => r.b.mesh); for (const r of t.parts) { const g = r.b.mesh.geometry.attributes; r.pos = g.position; r.col = g.color; r.mesh = r.b.mesh; if (r.b === B.leaf) { t.leaf = new THREE.Color().fromArray(g.color.array, r.i * 3); } delete r.b; for (let i = r.i; i < r.i + r.n; i++) { v.fromBufferAttribute(g.position, i); lo.min(v); hi.max(v); } }
+    for (const r of t.parts) for (let i = r.i; i < r.i + r.n; i++) { v.fromBufferAttribute(r.pos, i); if (v.y > lo.y + 1.6) continue; F.x0 = Math.min(F.x0, v.x); F.x1 = Math.max(F.x1, v.x); F.z0 = Math.min(F.z0, v.z); F.z1 = Math.max(F.z1, v.z); } t.c = lo.clone().add(hi).multiplyScalar(.5);
+  }
   bakeNav();
+}
+
+// 부서진 뒤 나올 조각(육면체)을 미리 크기 0으로 넣어 둔다. 색은 그 물건에서 고른다
+const RUB = { barrier: 12, slab: 13, wall: 12, vend: 9, crate: 9, bus: 22, rover: 16, drum: 4, box: 4, stall: 12 }, CN = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; export const CUBE = { p: [], n: [] };
+for (const [x, y, z] of CN) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const s = x + y + z; CUBE.p.push(...(x ? [x, a * s, b] : y ? [b, y, a * s] : [a * s, b, z])); CUBE.n.push(x, y, z); }
+function rubble(kind, parts, P) {
+  const N = RUB[kind]; if (!N || !parts.length) return null; const i = P.p.length / 3, src = parts.filter(r => r.b.p !== undefined), c0 = src[0].b.p, o = src[0].i * 3, at = [c0[o], .2, c0[o + 2]];
+  for (let k = 0; k < N; k++) { const r = src[k % 3 ? 0 : k % src.length], q = (r.i + Math.floor(((k * .618) % 1) * r.n)) * 3, c = [r.b.c[q], r.b.c[q + 1], r.b.c[q + 2]].map(v => Math.min(1, v)); for (let j = 0; j < 36; j++) { P.p.push(...at); P.n.push(CUBE.n[j * 3], CUBE.n[j * 3 + 1], CUBE.n[j * 3 + 2]); P.u.push(k * .37 + (CUBE.n[j * 3] ? CUBE.p[j * 3 + 2] : CUBE.p[j * 3]) * .15, k * .21 + (CUBE.n[j * 3 + 1] ? CUBE.p[j * 3 + 2] : CUBE.p[j * 3 + 1]) * .15); P.c.push(...c); } }
+  return { b: P, i, n: N * 36 };
+}
+// 맵마다 나무와 부술 것을 더 놓는다. 부딪히면 쓰러지거나 부서지므로 길은 막지 않는다
+function extras(map, B, brk) {
+  let s = 91; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, WOOD = col('#8a6b48'), DK = col('#2b2d30'), STL = col('#7a8085'), L = { dock: ['#7f8f4e', '#93994f', '#6d7f45'], gangnam: ['#9a8f4a', '#8a8a44', '#b08a3e'], tokyo: ['#7f8f4e', '#93994f', '#6d7f45'], range: ['#7f8f4e', '#93994f', '#6d7f45'] }[map];
+  const tree = brk('tree', (x, z) => { const k = .9 + r() * .5; B.prop.cyl(.14 * k, .26 * k, 4.6 * k, col('#5a4a38'), { x, y: 2.3 * k, z, up: 1, n: 7 }); for (let i = 0; i < 8; i++) B.leaf.box((1.3 + r() * 1.7) * k, (1 + r() * 1.3) * k, (1.3 + r() * 1.7) * k, col(L[i % 3], .75 + r() * .5), { x: x + (r() - .5) * 2.5 * k, y: (4.4 + r() * 2.8) * k, z: z + (r() - .5) * 2.5 * k, rx: r() * 3, ry: r() * 3, c: .3 }); });
+  const crates = (x, z) => { for (const [a, y, b] of [[-.62, .5, 0], [.62, .5, .1], [0, 1.5, 0]]) brk('box', () => { const o = { x: x + a, y, z: z + b, ry: r() * .5, c: .04 }; B.prop.box(1.1, 1, 1.1, tint(WOOD, .8 + r() * .5), o).box(1.16, .12, 1.16, tint(WOOD, .55), { ...o, y: y - .3, c: 0 }).box(1.16, .12, 1.16, tint(WOOD, .55), { ...o, y: y + .3, c: 0 }); })(); };
+  const drums = (x, z) => { for (let i = 0; i < 3; i++) brk('drum', () => { const a = i * 2.1, c = col(['#b5462f', '#c0912f', '#4a6a7a'][Math.floor(r() * 3)]), o = { x: x + Math.cos(a) * .55, z: z + Math.sin(a) * .55, up: 1, n: 12 }; B.prop.cyl(.42, .42, 1.25, c, { ...o, y: .63 }).cyl(.45, .45, .08, tint(c, .6), { ...o, y: .42 }).cyl(.45, .45, .08, tint(c, .6), { ...o, y: .84 }); })(); };
+  const stall = brk('stall', (x, z) => { const c = col(map === 'tokyo' ? '#a8322a' : '#d9692a'); for (const a of [-1.5, 1.5]) for (const b of [-.9, .9]) B.prop.box(.08, 2.3, .08, STL, { x: x + a, y: 1.15, z: z + b, c: 0 }); B.prop.box(2.8, .95, 1.5, col('#c9c4ba'), { x, y: .5, z, c: .03 }).box(2.9, .1, 1.6, STL, { x, y: 1.02, z, c: 0 }); for (let i = 0; i < 6; i++) B.prop.box(.6, .1, 2.3, i % 2 ? c : col('#e8e2d4'), { x: x - 1.5 + i * .6, y: 2.4, z, c: 0 }).box(.6, .35, .05, i % 2 ? c : col('#e8e2d4'), { x: x - 1.5 + i * .6, y: 2.2, z: z + 1.14, c: 0 }).box(.6, .35, .05, i % 2 ? c : col('#e8e2d4'), { x: x - 1.5 + i * .6, y: 2.2, z: z - 1.14, c: 0 }); });
+  const N = { dock: { tree: 20, crates: 8, drums: 6 }, gangnam: { tree: 22, stall: 9, crates: 5, drums: 4 }, tokyo: { tree: 20, stall: 9, crates: 6 }, mars: { drums: 14, crates: 12 }, park: { stall: 6, crates: 8 }, range: { tree: 10, crates: 4, drums: 4 } }[map] || {}, F = { tree, crates, drums, stall }, got = [], long = !!LONG[map];
+  for (const k in N) for (let n = 0, i = 0; n < N[k] && i < 900; i++) {
+    const x = (r() - .5) * 2 * (W - 6), z = (r() - .5) * 2 * (D - 5), m = k === 'tree' ? 3 : 2.2; if (long ? Math.abs(z) < (k === 'tree' ? 13 : 11.5) : Math.abs(x) > W - 17) continue;
+    if (pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 3) || got.some(p => Math.hypot(p[0] - x, p[1] - z) < 6.5) || boxes.some(b => b.y0 < 9 && x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m)) continue; got.push([x, z]); F[k](x, z); n++;
+  }
 }
 
 function merge(dst, src, m) {
@@ -192,7 +226,7 @@ function groundPaint(aniso, map) {
   for (const s of [-1, 1]) { x.fillStyle = 'rgba(230,185,70,.6)'; for (let i = 0; i < 12; i++) { x.beginPath(); const b = -8 + i * 1.4; x.moveTo(s * 26, b); x.lineTo(s * 27.4, b); x.lineTo(s * 28.4, b + .7); x.lineTo(s * 27, b + .7); x.fill(); } }
   }
   }
-  x.shadowColor = map === 'park' ? 'rgba(20,18,8,.55)' : 'rgba(8,6,10,.85)'; x.shadowBlur = 2.4 * S; x.fillStyle = map === 'park' ? 'rgba(20,18,10,.8)' : '#0a0809'; for (const b of boxes) if (!b.ramp && b.y0 === 0) x.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
+  x.shadowColor = map === 'park' ? 'rgba(20,18,8,.55)' : 'rgba(8,6,10,.85)'; x.shadowBlur = 2.4 * S; x.fillStyle = map === 'park' ? 'rgba(20,18,10,.8)' : '#0a0809'; const soft = new Set(things.flatMap(t => t.tree ? [] : t.boxes)), put = b => x.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); for (const b of boxes) if (!b.ramp && b.y0 === 0 && !soft.has(b)) put(b); x.globalAlpha = .3; for (const b of soft) put(b); x.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, D * 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })); m.material.userData.own = 1;
   m.position.y = .02; m.receiveShadow = true; m.renderOrder = 1; return m;
@@ -265,11 +299,14 @@ export const okAt = (x, z, y) => { const n = layer(cellOf(x, z), y); return n >=
 let G, P, ST, stamp = 0;
 function bakeNav() {
   nav.h = new Float32Array(NC * LAY).fill(1e9); nav.ok = new Uint8Array(NC * LAY); G = new Float32Array(NC * LAY); P = new Int32Array(NC * LAY); ST = new Int32Array(NC * LAY); stamp = 0;
-  for (let i = 0; i < NC; i++) {
+  for (let i = 0; i < NC; i++) navCell(i);
+}
+// 부서진 물건 둘레만 길을 다시 잰다
+export function renav(t) { const a = cellOf(t.lo.x - 3, t.lo.z - 3), b = cellOf(t.hi.x + 3, t.hi.z + 3), x0 = a % NX, x1 = b % NX; for (let z = Math.floor(a / NX); z <= Math.floor(b / NX); z++) for (let x = x0; x <= x1; x++) { const i = x + z * NX; for (let L = 0; L < LAY; L++) { nav.h[i + L * NC] = 1e9; nav.ok[i + L * NC] = 0; } navCell(i); } }
+function navCell(i) {
     const x = (i % NX + .5) * CELL - W, z = (Math.floor(i / NX) + .5) * CELL - D, near = boxes.filter(b => x > b.x0 - 1.9 && x < b.x1 + 1.9 && z > b.z0 - 1.9 && z < b.z1 + 1.9), S = [0];
     for (const b of near) if ((b.ramp || b.floor) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) { if (b.y0 > 1) S.push(b.y1); else S[0] = Math.max(S[0], b.y1); }
     S.slice(0, LAY).forEach((h, L) => { nav.h[i + L * NC] = h; nav.ok[i + L * NC] = near.some(b => b.y1 > h + .95 && b.y0 < h + 5.3) ? 0 : 1; });
-  }
 }
 export function nearCell(x, z, y = 0) {
   const c = cellOf(x, z), n = layer(c, y); if (n >= 0 && nav.ok[n]) return n; const cx = c % NX, cz = Math.floor(c / NX);

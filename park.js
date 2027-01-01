@@ -1,4 +1,5 @@
 // 여의도 공원: 산책로를 따라 숲, 광장, 연못, 잔디마당, 전통 마당이 이어지는 380m 전장
+import { things } from './world.js';
 import * as THREE from 'three';
 import { col, tint } from './geo.js';
 import { ROUTE } from './gangnam.js';
@@ -9,7 +10,7 @@ const inPond = (x, z, m = 0) => ((x - POND[0]) / (POND[2] + m)) ** 2 + ((z - PON
 const paved = (x, z, m = 0) => Math.abs(z - wayZ(x)) < 10.5 + m || PLAZA.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m);
 
 export function park(h) {
-  const { B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts } = h;
+  const { brk, B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts } = h;
   const CON = col('#b4b1a6'), STONE = col('#9b978c'), DK = col('#2b2d30'), STL = col('#5c6166'), WOOD = col('#7a4c33'), RED = col('#8c3b2c'), TILE = col('#3b4248'), GRN = col('#3f6b58'), GRASS = col('#7d8250'), SOIL = col('#6d6548'), V = (x, y, z) => new THREE.Vector3(x, y, z);
   const keep = [], free = (x, z, w, d) => keep.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]);
 
@@ -36,7 +37,7 @@ export function park(h) {
     for (let s = 0; s < 4; s++) for (let i = 0; i < N; i++) { const p = edge(s, i), q = edge(s, i + 1), P = top(s, i), Q = top(s, i + 1), m = mid(p, P), n = mid(q, Q), k = i % 2 ? TILE : tint(TILE, 1.18), F = (u, c) => B.prop.face(s === 0 || s === 3 ? u : u.reverse(), c); F([p, q, n, m], k); F([m, n, Q, P], tint(k, .9)); const lo = V(0, -.34, 0); F([p.clone().add(lo), q.clone().add(lo), q, p], T2); F([q.clone().add(lo), p.clone().add(lo), V(x + (p.x - x) * .8, y - .1, z + (p.z - z) * .8), V(x + (q.x - x) * .8, y - .1, z + (q.z - z) * .8)], GRN); }
     B.prop.box(rl * 2 + 1.4, .5, .5, T2, { x, y: y + H + .1, z, c: .1 }); for (const s of [-1, 1]) { B.prop.box(.45, .9, .5, T2, { x: x + s * (rl + .7), y: y + H + .4, z, c: .1 }); for (const e of [-1, 1]) { const p = V(x + s * rl, y + H, z), q = V(x + s * a, y + 1, z + e * b), l = p.distanceTo(q); B.prop.box(l, .26, .34, T2, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 - .02, z: (p.z + q.z) / 2, ry: -Math.atan2(q.z - p.z, q.x - p.x), c: .06, rz: Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z)) }); } }
   };
-  const wall = (x, z, L, along) => { const w = along ? 1 : L, d = along ? L : 1; solid(x, z, w, d, 2.7); free(x, z, w + 4, d + 4); B.wall.box(w, 1.1, d, STONE, { x, y: .55, z, c: .05 }).box(w - .1, 1.2, d - .1, col('#d6cdb8'), { x, y: 1.7, z, c: .02 }); B.prop.box(w + (along ? .7 : .2), .34, d + (along ? .2 : .7), TILE, { x, y: 2.46, z, c: .12 }); for (let i = 0; i < L / .55; i++) { const t = -L / 2 + .3 + i * .55; B.prop.box(along ? 1.76 : .16, .1, along ? .16 : 1.76, tint(TILE, 1.4), { x: x + (along ? 0 : t), y: 2.66, z: z + (along ? t : 0), c: 0 }); } };
+  const wall = brk('wall', (x, z, L, along) => { const w = along ? 1 : L, d = along ? L : 1; solid(x, z, w, d, 2.7); free(x, z, w + 4, d + 4); B.wall.box(w, 1.1, d, STONE, { x, y: .55, z, c: .05 }).box(w - .1, 1.2, d - .1, col('#d6cdb8'), { x, y: 1.7, z, c: .02 }); B.prop.box(w + (along ? .7 : .2), .34, d + (along ? .2 : .7), TILE, { x, y: 2.46, z, c: .12 }); for (let i = 0; i < L / .55; i++) { const t = -L / 2 + .3 + i * .55; B.prop.box(along ? 1.76 : .16, .1, along ? .16 : 1.76, tint(TILE, 1.4), { x: x + (along ? 0 : t), y: 2.66, z: z + (along ? t : 0), c: 0 }); } });
   // 유리 카페: 평평한 옥상이 저격 자리
   const cafe = (x, z, w, d, s) => { solid(x, z, w, d, 5.4, 0, 0); roofs.push({ x, y: 5.4, z }); free(x, z, w + 6, d + 6); B.prop.box(w - .8, 4.6, d - .8, col('#33424a'), { x, y: 2.5, z, c: .02 }).box(w + 1.4, .5, d + 1.4, col('#d8d4c8'), { x, y: 5.15, z, c: .06 }).box(w, .4, d, STONE, { x, y: .2, z, c: .03 }); for (let i = 0; i <= w / 2; i++) B.prop.box(.14, 4.6, d - .6, STL, { x: x - w / 2 + .4 + i * (w - .8) / (w / 2), y: 2.7, z, c: 0 }); B.prop.box(w * .5, 1, .3, col('#6a3d2a'), { x, y: 4.2, z: z + s * (d / 2 - .1), c: .04 }); B.glow.box(w - 2, .14, .2, col('#ffd9a0', 2.4), { x, y: 4.75, z: z + s * (d / 2 + .3), c: 0 }); for (let i = 0; i < 3; i++) { const q = x - w / 3 + i * w / 3, r = z + s * (d / 2 + 3); B.prop.cyl(.05, .05, 2.4, STL, { x: q, y: 1.2, z: r, up: 1, n: 6 }).cyl(.1, 1.5, .7, col(['#c5492f', '#e4dcc6', '#2f6b57'][i]), { x: q, y: 2.5, z: r, up: 1, n: 8 }).cyl(.6, .6, .08, WOOD, { x: q, y: .9, z: r, up: 1, n: 10 }); } };
 
@@ -67,7 +68,7 @@ export function park(h) {
   { const [x, z, w, d] = LAWN; free(x, z, w, d); }
 
   /* 나무 */
-  const plant = (k, x, z, H, hit = 1) => { trees.push({ k, x, z, H, r: rnd() * 6.283, c: .82 + rnd() * .36 }); if (hit) { const q = k[0] === 'g' ? .95 : k === 'pine' ? 1 : 1.25; solid(x, z, q, q, 9); } };
+  const plant = (k, x, z, H, hit = 1) => { trees.push({ k, x, z, H, r: rnd() * 6.283, c: .82 + rnd() * .36 }); if (hit) { const q = k[0] === 'g' ? .95 : k === 'pine' ? 1 : 1.25; solid(x, z, q, q, 9); things.push({ kind: 'forest', tree: trees[trees.length - 1], parts: [], boxes: [boxes[boxes.length - 1]] }); } };
   const placed = [], near = (x, z, r) => placed.some(p => Math.hypot(p[0] - x, p[1] - z) < r), clear = (x, z) => !keep.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]) && !inPond(x, z, 2.2);
   for (const [x, z] of PL) for (const e of [-1.5, 0, 1.5]) { plant('bush', x + e, z, 2.3 + rnd() * .4, 0); trees[trees.length - 1].y = 1; }
   // 은행나무 가로수
@@ -141,7 +142,7 @@ export class Forest {
   }
   // 카메라가 움직이거나 돌았을 때만 어느 나무를 자세히 그릴지 다시 고른다
   update(cam, dt) {
-    this.time.value += dt; this.age += dt; const p = cam.position, d = _d.set(0, 0, -1).applyQuaternion(cam.quaternion); if (this.age < .12 || (this.at.distanceTo(p) < 1.5 && this.dir.dot(d) > .995)) return; this.at.copy(p); this.dir.copy(d); this.age = 0;
+    this.time.value += dt; this.age += dt; const p = cam.position, d = _d.set(0, 0, -1).applyQuaternion(cam.quaternion); if (this.age < .12 || (this.at.distanceTo(p) < 1.5 && this.dir.dot(d) > .995)) if (!this.dirty) return; this.dirty = false; this.at.copy(p); this.dir.copy(d); this.age = 0;
     const l = Math.hypot(d.x, d.z) || 1, fx = d.x / l, fz = d.z / l, up = Math.abs(d.y) > .6, cs = -.05 + Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * .00873) * cam.aspect) + .22)); for (const k in this.meshes) { const m = this.meshes[k]; m.i = m.j = 0; }
     for (const t of this.t) { const dx = t.x - p.x, dz = t.z - p.z, r = Math.hypot(dx, dz); if (r > 34 && !up && (dx * fx + dz * fz) / r < cs) continue; const m = this.meshes[t.k], n = r < (t.k === 'bush' ? 15 : this.far), g = n ? m.near : m.far, i = n ? m.i++ : m.j++; g[0].setMatrixAt(i, t.m); g[1].setMatrixAt(i, t.m); g[1].setColorAt(i, _c.copy(m.c).multiplyScalar(t.c)); }
     for (const k in this.meshes) { const m = this.meshes[k]; for (const [g, n] of [[m.near, m.i], [m.far, m.j]]) for (const o of g) { o.count = n; o.visible = n > 0; if (n) { o.instanceMatrix.needsUpdate = true; if (o === g[1]) o.instanceColor.needsUpdate = true; } } }

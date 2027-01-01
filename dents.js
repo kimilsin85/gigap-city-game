@@ -16,9 +16,14 @@ export class Dents {
   // 맵을 바꿀 때: 벽과 바닥의 삼각형을 4m 칸으로 나눠 담는다. 총알마다 그 칸만 살핀다
   setMap(root, W, D) {
     this.clear(); W += 24; D += 24; // 맵 끝 너머로 보이는 건물과 절벽까지
-    const L = []; root.traverse(x => { if (x.isMesh && !x.isInstancedMesh && !(x.material.transparent && x.geometry.attributes.position.count < 9)) { x.updateMatrixWorld(true); L.push(pack(x.geometry, x.matrixWorld)); } });
-    const T = this.T = new Float32Array(L.reduce((n, t) => n + t.length, 0)); let k = 0; for (const t of L) { T.set(t, k); k += t.length; } this.W = W; this.D = D; const X = this.X = Math.ceil(W / 2), Y = Math.ceil(D / 2), c = this.C = Array.from({ length: X * Y }, () => []);
+    const L = []; root.traverse(x => { if (x.isMesh && !x.isInstancedMesh && !(x.material.transparent && x.geometry.attributes.position.count < 9)) { x.updateMatrixWorld(true); const t = pack(x.geometry, x.matrixWorld); t.x = x; L.push(t); } });
+    const T = this.T = new Float32Array(L.reduce((n, t) => n + t.length, 0)); let k = 0; for (const t of L) { T.set(t, k); t.x.userData.dt = k; k += t.length; } this.W = W; this.D = D; const X = this.X = Math.ceil(W / 2), Y = Math.ceil(D / 2), c = this.C = Array.from({ length: X * Y }, () => []);
     for (let i = 0; i < T.length; i += 12) { const q = (v, l, n) => Math.max(0, Math.min(n - 1, Math.floor((v + l) / 4))), e = z => [T[i + z] + Math.min(0, T[i + z + 3], T[i + z + 6]), T[i + z] + Math.max(0, T[i + z + 3], T[i + z + 6])], [x0, x1] = e(0), [z0, z1] = e(2); if (x1 < -W || x0 > W || z1 < -D || z0 > D) continue; for (let b = q(z0, D, Y); b <= q(z1, D, Y); b++) for (let a = q(x0, W, X); a <= q(x1, W, X); a++) c[a + b * X].push(i); }
+  }
+  // 부서진 물건의 면은 자국을 받지 않게 하고, 남아 있던 자국도 지운다
+  hide(t, on) {
+    if (!this.T) return; for (const r of t.parts) { const k = r.mesh.userData.dt; if (k === undefined) continue; const a = k + r.i / 3 * 12, e = a + r.n / 3 * 12; if (on) { r.nn ||= this.T.slice(a, e); for (let i = a; i < e; i += 12) this.T[i + 9] = this.T[i + 10] = this.T[i + 11] = 0; } else if (r.nn) this.T.set(r.nn, a); }
+    if (!on) return; const A = this.wall.instanceMatrix.array; let hit = 0; for (let i = 0; i < this.wall.count; i++) { const o = i * 16, x = A[o + 12], y = A[o + 13], z = A[o + 14]; if (y > .12 && x > t.lo.x - .1 && x < t.hi.x + .1 && y < t.hi.y + .1 && z > t.lo.z - .1 && z < t.hi.z + .1) { A.fill(0, o, o + 12); hit = 1; this.wall.instanceMatrix.addUpdateRange(o, 16); } } if (hit) this.wall.instanceMatrix.needsUpdate = true;
   }
   // 벽·바닥: 판정 상자가 아니라 눈에 보이는 면에 붙인다. 오래된 것부터 새 자국으로 바뀐다
   onWall(e, dir, s) {

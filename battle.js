@@ -14,6 +14,7 @@ import { HEAVY } from './feel.js';
 import { Waves } from './wave.js';
 import { Talk } from './say.js';
 import { Tactics } from './tactics.js';
+import { Smash } from './smash.js';
 import { ATK, DEF } from './scrap.js';
 import { Range, COUNT } from './range.js';
 import * as S from './sound.js';
@@ -32,13 +33,13 @@ const MISSILE = new THREE.Color('#c9c6bd');
 const hM = new THREE.Matrix4(), hO = new THREE.Vector3(), hD = new THREE.Vector3(), hP = new THREE.Vector3();
 export class Battle {
   constructor(scene, fx, renderer, mat) {
-    this.scene = scene; this.fx = fx; this.R = renderer; this.mechs = []; this.shots = []; this.debris = []; this.drones = []; this.score = [0, 0]; this.time = 0; this.haze = 0; this.level = 1; this.on = {}; this.over = true; this.talk = new Talk(this); this.tac = new Tactics(this);
+    this.scene = scene; this.fx = fx; this.R = renderer; this.mechs = []; this.shots = []; this.debris = []; this.drones = []; this.score = [0, 0]; this.time = 0; this.haze = 0; this.level = 1; this.on = {}; this.over = true; this.talk = new Talk(this); this.tac = new Tactics(this); this.smash = new Smash(this);
     this.shell = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .16, .9, 7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 220);
     this.shell.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(660), 3); this.shell.count = 0; this.shell.frustumCulled = false; scene.add(this.shell); this.air = new Drones(scene, mat, this); this.dents = new Dents(scene); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion();
   }
   start({ size, level, cls, limit, goal, auto, boss, bossMat, who, wave, range }) {
     this.range = range ? new Range(this) : null;
-    this.talk.clear(); this.tac.clear(); this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.fx.di = this.fx.dec.count = 0;
+    this.talk.clear(); this.tac.clear(); this.wave?.clear(); this.wave = null; this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.smash.bp = null; this.smash.reset(); this.fx.di = this.fx.dec.count = 0;
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new ({ asura: Asura, bulgasari: Bulgasari }[who] || Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
     this.mechs.length = this.shots.length = this.debris.length = 0; this.score = [0, 0]; this.level = level; this.left = limit; this.goal = goal; this.over = false; this.time = 0;
     const nm = NAMES.slice().sort(() => Math.random() - .5), x5 = Math.random() < .5 ? 2 : 3, mix = [0, 1, 5, 4, x5, 5 - x5, 0, 1]; mix[Math.random() < .5 ? 2 : 4] = 6; // 한 자리는 드론형이 맡는다
@@ -74,7 +75,7 @@ export class Battle {
   fwd(yaw, pitch, o) { const k = Math.cos(pitch); return o.set(-Math.sin(yaw) * k, Math.sin(pitch), -Math.cos(yaw) * k); }
 
   update(dt) {
-    this.talk.update(dt); this.tac.update(dt); this.haze = MAP === 'mars' ? stormAt(this.time) : 0; // 모래 폭풍: 봇과 유도탄이 보는 거리도 줄어든다
+    this.smash.update(dt); this.talk.update(dt); this.tac.update(dt); this.haze = MAP === 'mars' ? stormAt(this.time) : 0; // 모래 폭풍: 봇과 유도탄이 보는 거리도 줄어든다
     if (!this.over) { this.time += dt; this.left -= dt; if (this.range) this.range.update(dt); else if (this.wave) this.wave.update(dt); else if (this.boss) { if (this.left <= 0) this.finishBoss(false); } else if (this.left <= 0 || Math.max(...this.score) >= this.goal) { this.over = true; this.on.end?.(); } }
     for (const m of this.mechs) {
       if (!m.alive) { m.wait -= dt; if (m.wait <= 0 && !this.over && (!m.me || m.ready || m.bot)) { this.spawn(m); if (m.me) this.on.spawn?.(); } continue; }
@@ -164,7 +165,7 @@ export class Battle {
     }
     if (m.chg <= 0) return; const q = m.pow = m.chg, snd = m.me ? null : m.pos; m.chg = 0; m.fireT = M.rate; m.ammo--; m.spot = Math.max(m.spot, 1.5); m.rig.kick = 1;
     const sp = M.spread * (m.bot ? 4 : 1), ay = Math.atan2(-m.dir.x, -m.dir.z), ap = Math.asin(clamp(m.dir.y, -1, 1)); this.tip(m); this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); if (m.me) { this.on.fire?.(m, 'laser'); m.shake = Math.max(m.shake, .25 + q * .5); }
-    const wall = ray(m.eye, c, M.range), t = this.hitMech(m.eye, c, wall, m.team, m), len = this.hitT, dmg = M.low + (M.dmg - M.low) * q; e.copy(m.eye).addScaledVector(c, len); d.subVectors(e, b); const tl = d.length(); d.divideScalar(tl || 1);
+    const wall = ray(m.eye, c, M.range), t = this.hitMech(m.eye, c, wall, m.team, m), len = this.hitT, dmg = M.low + (M.dmg - M.low) * q; this.smash.ray(m.eye, c, len, dmg * 1.5); e.copy(m.eye).addScaledVector(c, len); d.subVectors(e, b); const tl = d.length(); d.divideScalar(tl || 1);
     this.fx.lance(b, d, tl, .1 + q * .24, .16 + q * .2); this.fx.glow(b, 1 + q * 1.4, .1); this.fx.flash(b.x, b.y, b.z, 120 + q * 160, .2, '#4aa8ff'); S.laser(snd, q);
     if (t) { this.dent(t, m.eye, c, e, .6 + q * .5); this.hurt(t, dmg, m, e, 'hit'); } const wallHit = !t && len < M.range - .1; if (wallHit) { ray(m.eye, c, M.range); this.fx.mark(e.x, e.y, e.z, hitN, 1 + q * 1.4); this.dents.onWall(e, c, .8 + q * .8); } if (!t && !wallHit) return; this.fx.burst(e, .5 + q);
     const z = M.splash * q, x = { x: e.x, y: e.y, z: e.z }; if (z < 1) return; const X = this.boss; if (X?.alive && X !== t && X.team !== m.team && X.dist(e) < z) this.hurt(X, dmg * .35, m, e, 'splash');
@@ -241,7 +242,7 @@ export class Battle {
       // 글리치는 두 팔이 저마다 한 발씩 쏜다. 한쪽만 맞을 수도 있다
       if (M.kind === 'gun' || M.kind === 'rail') for (let arm = 0; arm < (L.id === 'falcon' ? 2 : 1); arm++) {
         if (arm) { m.alt = !m.alt; this.muzzle(m, b); m.alt = !m.alt; this.fwd(ay + rand(-sp, sp), ap + rand(-sp, sp), c); }
-        const wall = ray(m.eye, c, M.range), t = this.hitMech(m.eye, c, wall, m.team, m), len = this.hitT; e.copy(m.eye).addScaledVector(c, len); d.subVectors(e, b); const tl = d.length(); d.divideScalar(tl || 1);
+        const wall = ray(m.eye, c, M.range), t = this.hitMech(m.eye, c, wall, m.team, m), len = this.hitT; this.smash.ray(m.eye, c, len, M.dmg); e.copy(m.eye).addScaledVector(c, len); d.subVectors(e, b); const tl = d.length(); d.divideScalar(tl || 1);
         if (M.kind === 'gun') { this.fx.tracer(b, d, tl, bulletOf(m, this), M.tw || .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .52); if (m.me) this.fx.flash(b.x + d.x, b.y + .3, b.z + d.z, 35 + Math.random() * 25, .06); if (!arm) { S.play(m.siege ? 'mc' : 'mg', snd, m.me ? m.siege ? .62 : .9 : .6, 1, m.me ? 0 : .04); m.mgT = .001; m.mgN = m.siege ? 'mc-end' : 'mg-end'; } if (m.me) m.shake = Math.max(m.shake, .1); }
         else { this.fx.beam(b, d, tl, new THREE.Color(1.6, 3.4, 6), m.zoom ? .07 : .16); this.fx.beam(b, d, tl, new THREE.Color(.25, .7, 1.8), m.zoom ? .2 : .5, .55); if (!(m.me && m.zoom)) { this.fx.muzzle(b, d, 1.6); this.fx.flash(b.x, b.y, b.z, 160, .2); } S.heavyShot(snd); if (m.me) m.shake = .8; }
         if (t) { this.dent(t, m.eye, c, e, M.kind === 'rail' ? 1.05 : .55); this.hurt(t, M.dmg, m, e, 'hit'); this.fx.spark(e.x, e.y, e.z, a.copy(c).negate(), M.kind === 'rail' ? 16 : 5, 1); if (Math.random() < .4) t.me ? S.clang(null, .3) : S.thud(t.pos, .3); }
@@ -254,7 +255,7 @@ export class Battle {
         if (Math.random() < .55) this.fx.add(b.x + c.x * 2, b.y, b.z + c.z * 2, (c.x + rand(-.14, .14)) * 38, c.y * 38 + rand(1, 5), (c.z + rand(-.14, .14)) * 38, rand(.5, 1.1), .09, .03, 6, 2.6, .6, 1, 1, 1, 1.4, -2);
         if (Math.random() < .4) { const q = rand(12, 21); this.fx.add(b.x + c.x * q, b.y + c.y * q + 1, b.z + c.z * q, c.x * 6, rand(3, 5), c.z * 6, rand(1.2, 1.9), 1, 3.4, .07, .06, .06, .34, 0, 0, 1); }
         if (wall < M.range + 1.5) { e.copy(m.eye).addScaledVector(c, wall); ray(m.eye, c, M.range + 2); e.addScaledVector(hitN, .25); const n = hitN; for (let i = 0; i < 2; i++) this.fx.fire(e.x, e.y, e.z, rand(-8, 8) * (1 - Math.abs(n.x)) + n.x * 3, rand(0, 8) * (1 - n.y * .7), rand(-8, 8) * (1 - Math.abs(n.z)) + n.z * 3, rand(.35, .6), .6, rand(1.3, 2.1), 1, .85, 0, 2.6, -5); if (n.y > .5) { if (Math.random() < .35) { a.copy(e).setY(e.y - .2); this.fx.burn(a, rand(1.4, 2.6)); } } if (Math.random() < .1) this.fx.mark(e.x, e.y, e.z, n, rand(1.6, 2.8)); }
-        this.fx.flash(b.x + c.x * 6, b.y + 1, b.z + c.z * 6, rand(90, 170), .14, '#ff8a3a');
+        this.smash.ray(m.eye, c, Math.min(wall, M.range), M.dmg * M.rate); this.fx.flash(b.x + c.x * 6, b.y + 1, b.z + c.z * 6, rand(90, 170), .14, '#ff8a3a');
         if (this.boss?.alive && this.boss.team !== m.team) { for (const q of [9, 15, 20]) { e.copy(m.eye).addScaledVector(c, q); if (this.boss.dist(e) < 5.5) { this.hitPart = null; this.hurt(this.boss, M.dmg * M.rate, m, e, 'flame'); break; } } }
         for (const t of this.soft()) if (t.alive && t.team !== m.team) { this.center(t, a); d.subVectors(a, m.eye); const l = d.length(); if (l < M.range + t.cls.r && (l < 3 || d.dot(c) / l > 1 - .05 - .6 / l) && sees(m.eye, a)) { t.lit = 1.1; this.hurt(t, M.dmg * M.rate, m, a, 'flame'); } }
       }
@@ -290,7 +291,7 @@ export class Battle {
       if (h || k < l - 1e-4 || s.t <= 0) {
         if (!h && k < l) { ray(s.p, d, l); this.fx.mark(e.x, e.y, e.z, hitN, s.splash); this.dents.onWall(e, d, s.kind === 'shell' ? 1.7 : 1.2); e.addScaledVector(hitN, .3); }
         if (h) { this.dent(h, s.p, d, e, s.kind === 'shell' ? 1 : .7); this.hurt(h, s.dmg, s.by, e, 'hit'); } const z = s.splash; b.copy(e); const X = this.boss; if (X && X !== h && X.alive && X.team !== s.by.team) { const q = X.dist(b); if (q < z) this.hurt(X, s.dmg * (1 - q / z * .7), s.by, b, 'splash'); } for (const m of this.soft()) if (m !== h && m.alive && m.team !== s.by.team) { this.center(m, a); const q = Math.max(0, a.distanceTo(b) - m.cls.r); if (q < z) this.hurt(m, s.dmg * (1 - q / z * .7), s.by, a, 'splash'); }
-        this.fx.boom(b.x, b.y, b.z, z / 6); S.play('g-boom', b, .8, s.kind === 'shell' ? .75 : 1, .05); const me = this.me; if (me?.alive && me.pos.distanceTo(b) < 14) me.shake = Math.min(1, me.shake + .35); return false;
+        this.smash.blast(b, z + .6, s.dmg); this.fx.boom(b.x, b.y, b.z, z / 6); S.play('g-boom', b, .8, s.kind === 'shell' ? .75 : 1, .05); const me = this.me; if (me?.alive && me.pos.distanceTo(b) < 14) me.shake = Math.min(1, me.shake + .35); return false;
       }
       s.p.copy(e); if (s.kind !== 'shell') this.fx.trail(s, d, l);
       else if (s.kind === 'shell' && Math.random() < .7) this.fx.add(s.p.x, s.p.y, s.p.z, 0, 0, 0, .35, .14, .45, .6, .55, .5, .3, 0, 0, 1);
