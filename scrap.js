@@ -83,9 +83,10 @@ export class Scrap {
     this.mesh = [wheel(), hub(), hound(), leg(0), leg(1)].map(g => { const o = im(g, mat, MAX * 2); o.castShadow = true; return o; });
   }
   clear() { for (const o of this.mesh) { this.B.scene.remove(o); o.geometry.dispose(); o.dispose(); } for (const o of this.mobs) o.alive = false; this.mobs = []; }
-  spawn() {
+  spawn(again = 0) {
     const B = this.B, L = B.mechs.filter(m => m.alive); if (!L.length) return; const g = B.me.alive && Math.random() < .6 ? B.me : L[Math.floor(Math.random() * L.length)], X = B.boss; let best = -1e9; const p = V();
     for (let i = 0; i < 10; i++) { const t = rand(0, 6.28), r = rand(26, 44); cellPos(nearCell(clamp(g.pos.x + Math.cos(t) * r, -W + 6, W - 6), clamp(g.pos.z + Math.sin(t) * r, -D + 5, D - 5), 0), a); const v = Math.min(30, X?.alive ? X.pos.distanceTo(a) : 30) + (a.distanceTo(g.pos) < 18 ? -40 : 0) + rand(0, 8); if (v > best) { best = v; p.copy(a); } }
+    if (again < 3 && !findPath(p.x, p.z, g.pos.x, g.pos.z, p.y, g.pos.y)) return this.spawn(again + 1); // 둘러싸여 못 나오는 자리는 거른다
     const K = KIND[this.nk = this.nk ? 0 : 1], o = drone(this.own, p, { hp: K.hp }); Object.assign(o, { mob: true, K, dog: K === KIND[1], name: K.name, path: null, pi: 0, re: 0, up: 0, ph: rand(0, 6), m: 0, st: rand(1.5, 3), side: Math.random() < .5 ? 1 : -1 }); o.cls = { ...o.cls, id: 'scrap', name: K.name, r: 1.5, h: K.h }; this.mobs.push(o); B.drones.push(o); B.fx.dust(p.x, p.y, p.z, 2.4);
   }
   drop(o) { this.dn = this.dn || Math.floor(Math.random() * DROP); if (this.dn++ % DROP) return; this.B.loot.put(o.pos); }
