@@ -298,7 +298,7 @@ export class Battle {
     let n = 0; this.fx.st.length = 0;
     this.shots = this.shots.filter(s => {
       s.t -= dt; if (s.up > 0) s.up -= dt; else if (s.at) { // 꼭대기에서 몸을 돌려 내리꽂는다
-        if (s.tgt?.alive) this.center(s.tgt, a); else a.copy(s.at); a.sub(s.p).normalize(); d.copy(s.v).normalize(); const g = Math.acos(clamp(d.dot(a), -1, 1)); s.tr = Math.min(8.5, (s.tr || 3.4) + 6 * dt); s.sp = Math.min(66, s.sp + (g < .9 ? 62 : 6) * dt); s.v.copy(d).lerp(a, Math.min(1, s.tr * dt / (g || 1))).normalize().multiplyScalar(s.sp);
+        const T = s.tgt; if (T?.alive) { this.center(T, a); if (!s.lost && (T.boosting || T.jet || T.dT > 0) && a.distanceTo(s.p) < 20) { s.lost = true; s.at = a.clone(); } if (s.lost) a.copy(s.at); } else a.copy(s.at); /* 떨어지기 직전에 부스터를 쓰면 놓친다 */ a.sub(s.p).normalize(); d.copy(s.v).normalize(); const g = Math.acos(clamp(d.dot(a), -1, 1)); s.tr = Math.min(8.5, (s.tr || 3.4) + 6 * dt); s.sp = Math.min(66, s.sp + (g < .9 ? 62 : 6) * dt); s.v.copy(d).lerp(a, Math.min(1, s.tr * dt / (g || 1))).normalize().multiplyScalar(s.sp);
       } else if (s.tgt && s.tgt.alive) { this.center(s.tgt, a).sub(s.p).normalize(); s.v.addScaledVector(a, dt * 190).normalize().multiplyScalar(s.sp); s.sp = Math.min(72, s.sp + 30 * dt); } else if (s.kind === 'shell') s.v.y -= 5 * dt;
       const l = s.v.length() * dt; d.copy(s.v).normalize(); const wall = ray(s.p, d, l), h = this.hitMech(s.p, d, wall, s.by.team, s.by), k = this.hitT; e.copy(s.p).addScaledVector(d, k);
       if (h || k < l - 1e-4 || s.t <= 0) {
