@@ -65,6 +65,7 @@ export class Smash {
       this.kill(t, vx || cx, vz || cz, all ? 1.3 : .8, 1); }
   }
   kill(t, x, z, f, crush) {
+    if (t.big) return this.fell(t);
     const K = KIND[t.kind], B = this.B, l0 = Math.hypot(x, z), l = l0 > .01 ? l0 : 1, y0 = t.lo.y; if (l0 > .01) { x /= l; z /= l; } else { x = Math.sin(t.c.x * 9); z = Math.cos(t.c.x * 9); } t.dead = true; this.n++; if (t.boxes.length) { for (const q of t.boxes) { const i = boxes.indexOf(q); if (i >= 0) boxes.splice(i, 1); } renav(t); } B.dents.hide(t, true);
     const near = B.me ? t.c.distanceTo(B.me.pos) : 99; if (near < 95) { const big = Math.max(t.hi.x - t.lo.x, t.hi.z - t.lo.z); if (!crush && (K.fx || K.how === 'car')) { B.fx.boom(t.c.x, t.lo.y + 1, t.c.z, K.fx || .9); S.play('g-boom', t.c, .8, .9, .05); } else if (K.how === 'fall') S.play('hit-h', t.c, .5, t.tree ? .5 : .7, .06); else if (K.how === 'car') S.crash(t.c, .5); else { S.play('g-boom', t.c, .55, 1.25, .05); S.play('hit-h', t.c, .5, .8, .05); } for (let i = 0; i < (K.how === 'cut' ? 2 : 1); i++) B.fx.dust(t.c.x + rand(-1, 1) * big * .3, y0, t.c.z + rand(-1, 1) * big * .3, K.how === 'cut' ? 1.6 : 1); }
     if (K.leaf) this.leaves(t, a.set(t.c.x, t.lo.y + (t.hi.y - t.lo.y) * .75, t.c.z), 12);
