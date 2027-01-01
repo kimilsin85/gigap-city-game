@@ -1,14 +1,15 @@
 // 부서지는 맵: 나무와 가로등은 쓰러지고, 차는 찌그러지거나 터지고, 엄폐물은 조각난다.
 // 맵 모양은 한 덩어리로 그리므로, 부서질 때 그 물건의 꼭짓점만 그 자리에서 움직인다. 그리기 횟수는 늘지 않는다
 import * as THREE from 'three';
-import { things, boxes, renav, forest, CUBE } from './world.js';
+import { things, boxes, renav, forest, CUBE, findPath } from './world.js';
 import * as S from './sound.js';
+const SITES = 2, WARN = 1.3, HIT = 300, BOSS = .06, CALM = 3; // 동시에 무너지는 수, 쓰러지기 전 경고(초), 깔린 기체 피해, 보스 피해(최대 내구도의 몫), 보스가 멈추는 시간
 
 // hp 내구도, how 부서지는 모습, by 기체가 닿았을 때(1 걸어도, 2 부스터로), fx 터짐, cut 조각 크기(m)
 const KIND = {
   tree: { hp: 45, how: 'fall', by: 1, leaf: 1 }, lamp: { hp: 30, how: 'fall', by: 1 }, forest: { hp: 150, how: 'fall', by: 2, leaf: 1 }, car: { hp: 70, how: 'car', by: 1 },
   barrier: { hp: 260, how: 'cut', by: 0, cut: 1.1 }, slab: { hp: 320, how: 'cut', by: 0, cut: 1.3 }, wall: { hp: 200, how: 'cut', by: 0, cut: 1.2 }, vend: { hp: 70, how: 'cut', by: 2, cut: .8 }, crate: { hp: 140, how: 'cut', by: 0, cut: 1.1 },
-  big: { hp: 2600, how: 'big', by: 0 }, bus: { hp: 420, how: 'cut', by: 0, cut: 1.7, fx: 1.3 }, rover: { hp: 380, how: 'cut', by: 0, cut: 1.4, fx: 1.2 }, drum: { hp: 20, how: 'cut', by: 1, cut: .6, fx: .7 }, box: { hp: 25, how: 'cut', by: 1, cut: .6 }, stall: { hp: 35, how: 'cut', by: 1, cut: .9 },
+  big: { hp: 2000, how: 'big', by: 0 }, bus: { hp: 420, how: 'cut', by: 0, cut: 1.7, fx: 1.3 }, rover: { hp: 380, how: 'cut', by: 0, cut: 1.4, fx: 1.2 }, drum: { hp: 20, how: 'cut', by: 1, cut: .6, fx: .7 }, box: { hp: 25, how: 'cut', by: 1, cut: .6 }, stall: { hp: 35, how: 'cut', by: 1, cut: .9 },
 };
 const rand = (x, y) => x + Math.random() * (y - x), V = () => new THREE.Vector3(), a = V(), b = V(), d = V(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 
@@ -16,44 +17,63 @@ export class Smash {
   constructor(B) { this.B = B; this.run = []; this.hitT = 0; this.dirty = false; this.n = 0; }
   // 판을 새로 시작할 때 모두 제자리로
   reset() {
-    this.run.length = 0; this.n = 0; for (const t of things) {
-      t.hp = KIND[t.kind].hp; if (t.big?.up) { for (const q of t.big.mound) { const i = boxes.indexOf(q); if (i >= 0) boxes.splice(i, 1); } t.big.up = false; } if (!t.dead && !t.st) continue; const gone = t.boxes.length && !boxes.includes(t.boxes[0]); t.dead = false; t.st = 0;
+    this.run.length = 0; this.n = 0; for (const m of this.zones || []) m.visible = false; for (const t of things) {
+      t.hp = KIND[t.kind].hp; if (t.big?.up) { for (const q of t.big.mound) { const i = boxes.indexOf(q); if (i >= 0) boxes.splice(i, 1); } t.big.up = false; } if (t.big) { t.by = null; for (const o of t.big.roofs) o.gone = false; } if (!t.dead && !t.st) continue; const gone = t.boxes.length && !boxes.includes(t.boxes[0]); t.dead = false; t.st = 0;
       if (t.tree) { t.tree.m.copy(t.m0); if (forest) forest.dirty = true; } else for (const r of t.rub ? [...t.parts, t.rub] : t.parts) if (r.p0) { r.pos.array.set(r.p0, r.i * 3); r.col.array.set(r.c0, r.i * 3); this.push(r); }
       if (gone) { for (const q of t.boxes) boxes.push(q); renav(t); } this.map = true; this.B.dents.hide(t, false);
     } this.dirty = true;
   }
   push(r, color = true) { r.pos.addUpdateRange(r.i * 3, r.n * 3); r.pos.needsUpdate = true; if (color) { r.col.addUpdateRange(r.i * 3, r.n * 3); r.col.needsUpdate = true; } }
   // 총알 길에 걸린 것에 피해를 준다
-  ray(o, dir, len, dmg) {
+  ray(o, dir, len, dmg, by) {
     for (const t of things) {
       if (t.dead) continue; let t0 = 0, t1 = len + .5; for (const k of ['x', 'y', 'z']) { const q = dir[k], lo = t.lo[k] - .15, hi = t.hi[k] + .15, p = o[k]; if (Math.abs(q) < 1e-6) { if (p < lo || p > hi) { t1 = -1; break; } continue; } const u = (lo - p) / q, v = (hi - p) / q; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); if (t0 > t1) break; }
-      if (t0 > t1) continue; this.hurt(t, dmg, dir.x, dir.z); if (KIND[t.kind].leaf && Math.random() < .3) this.leaves(t, a.copy(o).addScaledVector(dir, (t0 + t1) / 2), 2);
+      if (t0 > t1) continue; if (t.big) this.chip(t, dmg, by); else this.hurt(t, dmg, dir.x, dir.z); if (KIND[t.kind].leaf && Math.random() < .3) this.leaves(t, a.copy(o).addScaledVector(dir, (t0 + t1) / 2), 2);
     }
   }
-  blast(p, r, dmg) { for (const t of things) { if (t.dead) continue; const x = Math.max(t.lo.x - p.x, 0, p.x - t.hi.x), y = Math.max(t.lo.y - p.y, 0, p.y - t.hi.y), z = Math.max(t.lo.z - p.z, 0, p.z - t.hi.z), q = Math.hypot(x, y, z); if (q < r) this.hurt(t, dmg * 2.4 * (1 - q / r * .5), t.c.x - p.x, t.c.z - p.z, 1.5); } }
+  blast(p, r, dmg, by) { for (const t of things) { if (t.dead) continue; const x = Math.max(t.lo.x - p.x, 0, p.x - t.hi.x), y = Math.max(t.lo.y - p.y, 0, p.y - t.hi.y), z = Math.max(t.lo.z - p.z, 0, p.z - t.hi.z), q = Math.hypot(x, y, z); if (q < r) if (t.big) this.chip(t, dmg * 2.4 * (1 - q / r * .5), by); else this.hurt(t, dmg * 2.4 * (1 - q / r * .5), t.c.x - p.x, t.c.z - p.z, 1.5); } }
+  // 큰 건물: 노리고 쏘는 사람의 공격에는 더, AI의 빗나간 총알에는 덜 상하고, 마지막으로 맞힌 쪽이 무너뜨린 것으로 본다. 렉을 막으려고 한 번에 두 채까지만 무너진다
+  chip(t, n, by) { if (by) t.by = by; n *= by?.bot ? .6 : by?.me ? 1.5 : 1; if (t.hp <= n && this.run.filter(e => e.how === 'big').length >= SITES) { t.hp = 1; return; } this.hurt(t, n); }
   hurt(t, n, x, z, f = 1) {
     if ((t.hp -= n) <= 0) return t.big ? this.fell(t) : this.kill(t, x, z, f); if (!t.big) return;
-    const st = t.hp < 870 ? 2 : t.hp < 1740 ? 1 : 0; if (st > (t.st || 0)) { t.st = st; this.sink(t, .18 * st, .012 * st, 0); this.dirty = true; S.play('g-boombig', t.c, .7, 1.1); for (let i = 0; i < 6; i++) this.cloud(t, 2.5); }
+    const st = t.hp < 670 ? 2 : t.hp < 1340 ? 1 : 0; if (st > (t.st || 0)) { t.st = st; this.sink(t, .18 * st, .012 * st, 0); this.dirty = true; S.play('g-boombig', t.c, .7, 1.1); for (let i = 0; i < 6; i++) this.cloud(t, 2.5); }
   }
   save(t) { for (const r of [...t.parts, t.rub]) if (!r.p0) { r.p0 = r.pos.array.slice(r.i * 3, (r.i + r.n) * 3); r.c0 = r.col.array.slice(r.i * 3, (r.i + r.n) * 3); } }
   // 건물 전체를 길 쪽으로 기울이며 땅속으로 내린다
   sink(t, dy, th, sh) { this.save(t); const q = t.big, s = Math.sin(th * q.side), c = Math.cos(th), ox = sh ? rand(-sh, sh) : 0; this.move(t, p => { const y = p.y - q.y0, z = p.z - q.z; p.x += ox; p.y = Math.max(q.y0 - 3, q.y0 + y * c - z * s - dy); p.z = q.z + z * c + y * s; }); }
   cloud(t, s, y = 0) { const q = t.big, a = Math.random() * 6.28, x = Math.cos(a), z = Math.sin(a); this.B.fx.add(q.x + x * q.w * .6, q.y0 + 1 + y, q.z + z * q.d * .6, x * 2.6 * s, rand(.4, 2), z * 2.6 * s, rand(2.2, 4), s * .8, s * 2.6, .5, .45, .4, .42, 0, 0, 1.1, -.2); }
+  // 깔리는 자리인지: 건물 터와 길 쪽 앞마당
+  under(q, p, r) { const f = (p.z - q.z) * q.side; return Math.abs(p.x - q.x) < q.w / 2 + r && f < q.d / 2 + q.reach + r && f > -q.d / 2 - r && p.y < (f > q.d / 2 ? 9 : q.H + 2); }
+  // 쓰러질 자리를 바닥에 붉은 줄무늬로 알린다
+  zone(q) {
+    if (!this.zones) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(255,70,40,.28)'; x.fillRect(0, 0, 64, 64); x.strokeStyle = 'rgba(255,90,50,.95)'; x.lineWidth = 13; for (let i = -1; i < 3; i++) { x.beginPath(); x.moveTo(i * 64 - 10, 74); x.lineTo(i * 64 + 74, -10); x.stroke(); } const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.colorSpace = THREE.SRGBColorSpace; this.zones = [0, 1].map(() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: T, transparent: true, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 2; this.B.scene.add(m); return m; }); }
+    const m = this.zones.find(m => !m.visible); if (!m) return null; const uv = m.geometry.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (i % 2) * q.w / 4, (i >> 1) * q.reach / 4); uv.needsUpdate = true; m.scale.set(q.w, 1, q.reach); m.position.set(q.x, .1, q.z + q.side * (q.d / 2 + q.reach / 2)); m.visible = true; return m;
+  }
+  // 깔린 상대에게 피해를 준다. 무너뜨린 쪽의 아군은 다치지 않는다
+  crushed(t) {
+    const q = t.big, B = this.B, by = t.by; if (!by || B.over) return; B.src = null; const X = B.boss; if (X?.alive && X.team !== by.team && this.under(q, X.pos, 6.5)) { B.hitPart = null; X.stall = Math.max(X.stall, CALM); B.hurt(X, X.cls.hp * BOSS, by, a.copy(X.pos).setY(8), 'splash'); S.play('g-boombig', X.pos, 1, .7); for (let i = 0; i < 2; i++) B.fx.boom(X.pos.x + rand(-4, 4), rand(8, 14), X.pos.z + q.side * -3, 1.4); }
+    for (const m of [...B.soft()]) if (m.alive && m.team !== by.team && this.under(q, m.pos, .5)) { const f = m.pos.clone(); f.y += 2; m.kx = rand(-4, 4); m.kz = q.side * 9; if (!m.bot && !m.drone) m.kD = m.kT = .25; if (m.me) m.shake = 1; B.hurt(m, HIT, by, f, 'splash'); }
+  }
   // 큰 건물 붕괴 시작
   fell(t) {
     const q = t.big, B = this.B, R = t.rub; if (t.dead) return; t.dead = true; this.n++; this.save(t); B.dents.hide(t, true); S.play('g-boombig', t.c, 1, .6); const C = [], M = q.mound, T = Math.sqrt((q.H - q.y0) * 2 / 10) + .5;
     for (let k = 0; k < R.n / 36; k++) { // 무더기에 쌓일 조각과 둘레에 흩어질 조각
       const m = k % 5 < 3 ? M[k % M.length] : null, z = Math.min(1.35, .75 + q.H / 60), s = (m ? rand(.55, 1.25) : rand(.15, .55)) * z, c = { s: V().set(s, s * rand(.35, .7), s * rand(.6, 1)), q: new THREE.Quaternion(), e: new THREE.Euler(rand(-.35, .35), rand(0, 6), rand(-.35, .35)), ax: V().set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), w: rand(2, 6), sk: [rand(.6, 1), rand(.6, 1), rand(.6, 1)], p: V(), t0: rand(.25, T * .8) };
-      if (m) { const u = rand(-1, 1), v = rand(-1, 1), h = 1 - Math.max(Math.abs(u), Math.abs(v)) ** 2 * .6; c.to = V().set((m.x0 + m.x1) / 2 + u * (m.x1 - m.x0) * .5, q.y0 + Math.random() * h * 2.1 + .2, (m.z0 + m.z1) / 2 + v * (m.z1 - m.z0) * .5); } else c.to = V().set(q.x + rand(-.58, .58) * q.w, q.y0 + c.s.y * .7, q.z + rand(-.6, .6) * q.d + (Math.random() < .5 ? q.side * rand(0, 3.5) : 0)); if (q.y0 && (Math.abs(c.to.x - q.x) > 7.5 || Math.abs(c.to.z - q.z) > 6.5)) c.to.y -= q.y0;
+      if (m) { const u = rand(-1, 1), v = rand(-1, 1), h = 1 - Math.max(Math.abs(u), Math.abs(v)) ** 2 * .6; c.to = V().set((m.x0 + m.x1) / 2 + u * (m.x1 - m.x0) * .5, q.y0 + Math.random() * h * 2.1 + .2, (m.z0 + m.z1) / 2 + v * (m.z1 - m.z0) * .5); } else c.to = V().set(q.x + rand(-.55, .55) * q.w, q.y0 + c.s.y * .7, q.z + q.side * (Math.random() < .65 ? q.d / 2 + rand(0, q.reach) : rand(-.5, .5) * q.d)); if (q.y0 && (Math.abs(c.to.x - q.x) > 7.5 || Math.abs(c.to.z - q.z) > 6.5)) c.to.y -= q.y0;
       c.h = Math.min(q.H * .7, rand(3, 14)); C.push(c);
     }
-    this.run.push({ t, how: 'big', age: 0, T, C, d: 0, n: 0 });
+    for (const o of q.roofs) o.gone = true; const e = { t, how: 'big', age: -WARN, T, C, d: 0, n: 0, zone: this.zone(q) }; this.run.push(e);
+    // 깔릴 자리에 있는 AI 절반은 알아채고 비킨다
+    for (const m of B.mechs) if (m.bot && m.alive && this.under(q, m.pos, 1) && Math.random() < .5) { const x = q.x + (m.pos.x > q.x ? 1 : -1) * (q.w / 2 + 7); m.ai.path = findPath(m.pos.x, m.pos.z, x, q.z + q.side * (q.d / 2 + 4), m.pos.y, 0); m.ai.i = 1; m.ai.re = 2; m.ai.hold = 0; }
+    if (B.me?.alive && this.under(q, B.me.pos, 6)) { S.siren(); B.me.shake = Math.max(B.me.shake, .4); }
   }
   big(e, dt) {
-    const t = e.t, q = t.big, B = this.B, k = e.age - .3, v = Math.max(0, k), far = B.me ? t.c.distanceTo(B.me.pos) : 99, end = e.age > e.T;
-    if (!e.sunk) { this.sink(t, .36 + 5 * v * v, .024 + Math.min(.13, v * .07), end ? 0 : .1); if (end) { e.sunk = true; for (const r of t.parts) { for (let i = r.i; i < r.i + r.n; i++) r.pos.array.set([q.x, -60, q.z], i * 3); this.push(r, false); } } }
-    if (e.age < e.T + .5 && (e.d -= dt) < 0) { e.d = .07; this.cloud(t, rand(2, 3.6)); this.cloud(t, rand(1.6, 3), rand(0, 5)); if (e.n++ % 8 === 3) S.play('g-boombig', t.c, .8, rand(.55, .8)); if (q.boom && e.n % 7 === 1) B.fx.boom(q.x + rand(-3, 3), q.y0 + rand(1, 9), q.z + rand(-3, 3), 1.5); if (far < 75 && B.me.alive) B.me.shake = Math.max(B.me.shake, .5 * (1 - far / 90)); }
-    if (!q.up && e.age > e.T * .6) { q.up = true; for (const o of t.boxes) { const i = boxes.indexOf(o); if (i >= 0) boxes.splice(i, 1); } for (const o of q.mound) boxes.push(o); renav(t); this.map = true; }
+    const t = e.t, q = t.big, B = this.B, k = e.age - .3, v = Math.max(0, k), pre = e.age < 0, far = B.me ? t.c.distanceTo(B.me.pos) : 99, end = e.age > e.T;
+    if (!e.sunk) { this.sink(t, .36 + 5 * v * v, .024 + Math.min(.32, v * .17), end ? 0 : pre ? .05 : .1); if (end) { e.sunk = true; for (const r of t.parts) { for (let i = r.i; i < r.i + r.n; i++) r.pos.array.set([q.x, -60, q.z], i * 3); this.push(r, false); } } }
+    if (e.zone) { e.zone.material.opacity = .65 + .35 * Math.sin(e.age * 16); if (e.age > e.T * .5) { e.zone.visible = false; e.zone = null; } }
+    if (!e.hit && e.age > e.T * .5) { e.hit = true; this.crushed(t); }
+    if (e.age < e.T + .5 && (e.d -= dt) < 0) { e.d = pre || far > 110 ? .22 : .08; this.cloud(t, pre ? 1.4 : rand(2, 3.6)); if (!pre) this.cloud(t, rand(1.6, 3), rand(0, 5)); if (e.n++ % 8 === 3) S.play('g-boombig', t.c, .8, rand(.55, .8)); if (q.boom && e.n % 7 === 1) B.fx.boom(q.x + rand(-3, 3), q.y0 + rand(1, 9), q.z + rand(-3, 3), 1.5); if (far < 75 && B.me.alive) B.me.shake = Math.max(B.me.shake, .5 * (1 - far / 90)); }
+    if (!q.up && e.age > e.T * .6) { q.up = true; for (const o of t.boxes) { const i = boxes.indexOf(o); if (i >= 0) boxes.splice(i, 1); } for (const o of q.mound) boxes.push(o); renav(t); this.map = true; B.loot?.put(a.set(q.x, 0, q.z + q.side * (q.d / 2 + Math.min(3.5, q.reach * .5)))); }
     const R = t.rub; let on = 0, i = 0; for (const c of e.C) { const o = R.i + i++ * 36; if (c.rest) continue; on++; const a = e.age - c.t0; if (a < 0) continue; const y = c.h - 11 * a * a; c.p.copy(c.to); if (y <= 0) { c.rest = true; c.q.setFromEuler(c.e); } else { c.p.y += y; c.q.setFromEuler(c.e).premultiply(Q2.setFromAxisAngle(c.ax, -c.w * y * .15)); } this.chunk(R, o, c, 0); }
     this.push(R, false); R.nor.addUpdateRange(R.i * 3, R.n * 3); R.nor.needsUpdate = true; return on > 0 || !e.sunk;
   }

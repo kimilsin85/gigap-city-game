@@ -53,20 +53,13 @@ function icon(i) {
   return new THREE.ExtrudeGeometry(p, { depth: .3, bevelSize: .07, bevelThickness: .07, bevelSegments: 1 }).translate(0, 0, -.15);
 }
 
-export class Scrap {
-  constructor(B, mat) {
-    this.B = B; this.t = 5; this.mobs = []; this.items = []; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '잡몹' };
-    const im = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; B.scene.add(o); return o; };
-    this.mesh = [wheel(), hub(), hound(), leg(0), leg(1)].map(g => { const o = im(g, mat, MAX * 2); o.castShadow = true; return o; });
-    this.icons = ITEMS.map((k, i) => im(icon(i), new THREE.MeshStandardMaterial({ color: k.hex, emissive: k.hex, emissiveIntensity: .3, roughness: .5, metalness: .1 }), 12));
+// 떨어진 보급품: 생존의 잡몹과 무너진 건물에서 나온다
+export class Loot {
+  constructor(B) {
+    this.B = B; this.items = []; this.icons = ITEMS.map((k, i) => { const o = new THREE.InstancedMesh(icon(i), new THREE.MeshStandardMaterial({ color: k.hex, emissive: k.hex, emissiveIntensity: .3, roughness: .5, metalness: .1 }), 12); o.count = 0; o.frustumCulled = false; B.scene.add(o); return o; });
   }
-  clear() { for (const o of [...this.mesh, ...this.icons]) { this.B.scene.remove(o); o.geometry.dispose(); o.dispose(); } for (const o of this.icons) o.material.dispose(); for (const o of this.mobs) o.alive = false; this.mobs = []; this.items = []; }
-  spawn() {
-    const B = this.B, L = B.mechs.filter(m => m.alive); if (!L.length) return; const g = B.me.alive && Math.random() < .6 ? B.me : L[Math.floor(Math.random() * L.length)], X = B.boss; let best = -1e9; const p = V();
-    for (let i = 0; i < 10; i++) { const t = rand(0, 6.28), r = rand(26, 44); cellPos(nearCell(clamp(g.pos.x + Math.cos(t) * r, -W + 6, W - 6), clamp(g.pos.z + Math.sin(t) * r, -D + 5, D - 5), 0), a); const v = Math.min(30, X?.alive ? X.pos.distanceTo(a) : 30) + (a.distanceTo(g.pos) < 18 ? -40 : 0) + rand(0, 8); if (v > best) { best = v; p.copy(a); } }
-    const K = KIND[this.nk = this.nk ? 0 : 1], o = drone(this.own, p, { hp: K.hp }); Object.assign(o, { mob: true, K, dog: K === KIND[1], name: K.name, path: null, pi: 0, re: 0, up: 0, ph: rand(0, 6), m: 0, st: rand(1.5, 3), side: Math.random() < .5 ? 1 : -1 }); o.cls = { ...o.cls, id: 'scrap', name: K.name, r: 1.5, h: K.h }; this.mobs.push(o); B.drones.push(o); B.fx.dust(p.x, p.y, p.z, 2.4);
-  }
-  drop(o) { this.dn = this.dn || Math.floor(Math.random() * DROP); if (this.dn++ % DROP) return; this.items.push({ k: this.pick(), p: o.pos.clone(), t: KEEP, up: 0 }); if (this.items.length > 10) this.items.shift(); }
+  clear() { for (const o of this.icons) { this.B.scene.remove(o); o.geometry.dispose(); o.material.dispose(); o.dispose(); } this.items = []; }
+  put(p) { this.items.push({ k: this.pick(), p: p.clone(), t: KEEP, up: 0 }); if (this.items.length > 10) this.items.shift(); }
   pick() { this.bag = this.bag?.length ? this.bag : [0, 1, 2].sort(() => Math.random() - .5); return this.bag.pop(); } // 순서는 섞되 한 종류만 이어 나오지는 않는다
   take(m, i) {
     const B = this.B; if (i.k === 0) { m.hp = Math.min(m.cls.hp, m.hp + m.cls.hp * HEAL); m.heal = 1; const o = m.dro; if (o?.alive) o.hp = Math.min(o.cls.hp, o.hp + o.cls.hp * HEAL); } else if (i.k === 1) m.atT = BUFF; else m.fwT = BUFF;
@@ -74,10 +67,6 @@ export class Scrap {
   }
   update(dt) {
     const B = this.B; for (const m of B.mechs) { if (!m.alive) m.atT = m.fwT = 0; m.atT = Math.max(0, (m.atT || 0) - dt); m.fwT = Math.max(0, (m.fwT || 0) - dt); }
-    this.mobs = this.mobs.filter(o => { if (o.alive) return true; this.drop(o); return false; });
-    if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = EVERY; for (let i = 0; i < PACK && this.mobs.length < MAX; i++) this.spawn(); }
-    const C = [0, 0]; for (const o of this.mobs) this.walk(o, dt, C[+o.dog]++);
-    this.mesh.forEach((m, i) => { m.count = i < 2 ? C[0] : i < 3 ? C[1] : C[1] * 2; if (m.count) m.instanceMatrix.needsUpdate = true; });
     const N = [0, 0, 0]; this.items = this.items.filter(i => {
       i.t -= dt; i.up += dt; if (i.t <= 0) return false;
       for (const m of B.mechs) { if (!m.alive || (i.k === 0 && m.hp >= m.cls.hp && !(m.dro?.alive && m.dro.hp < m.dro.cls.hp))) continue; const R = m.bot ? 8 : 4, near = p => Math.hypot(p.x - i.p.x, p.z - i.p.z) < R && Math.abs(p.y - i.p.y) < 6; if (near(m.pos) || (m.dro?.alive && near(m.dro.pos))) { this.take(m, i); return false; } }
@@ -85,6 +74,27 @@ export class Scrap {
       if (i.t < 5 && Math.sin(i.t * 14) < -.3) return true; const z = Math.min(1, i.up * 4) * 1.5; M.makeRotationFromEuler(E.set(0, B.me.yaw + Math.sin(i.up * 1.8) * .7, 0)).scale(s3.setScalar(z)).setPosition(i.p.x, i.p.y + 2.3 + Math.sin(i.up * 2.6) * .22, i.p.z); this.icons[i.k].setMatrixAt(N[i.k]++, M); return true;
     });
     this.icons.forEach((m, k) => { m.count = N[k]; if (N[k]) m.instanceMatrix.needsUpdate = true; });
+  }
+}
+export class Scrap {
+  constructor(B, mat) {
+    this.B = B; this.t = 5; this.mobs = []; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '잡몹' };
+    const im = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; B.scene.add(o); return o; };
+    this.mesh = [wheel(), hub(), hound(), leg(0), leg(1)].map(g => { const o = im(g, mat, MAX * 2); o.castShadow = true; return o; });
+  }
+  clear() { for (const o of this.mesh) { this.B.scene.remove(o); o.geometry.dispose(); o.dispose(); } for (const o of this.mobs) o.alive = false; this.mobs = []; }
+  spawn() {
+    const B = this.B, L = B.mechs.filter(m => m.alive); if (!L.length) return; const g = B.me.alive && Math.random() < .6 ? B.me : L[Math.floor(Math.random() * L.length)], X = B.boss; let best = -1e9; const p = V();
+    for (let i = 0; i < 10; i++) { const t = rand(0, 6.28), r = rand(26, 44); cellPos(nearCell(clamp(g.pos.x + Math.cos(t) * r, -W + 6, W - 6), clamp(g.pos.z + Math.sin(t) * r, -D + 5, D - 5), 0), a); const v = Math.min(30, X?.alive ? X.pos.distanceTo(a) : 30) + (a.distanceTo(g.pos) < 18 ? -40 : 0) + rand(0, 8); if (v > best) { best = v; p.copy(a); } }
+    const K = KIND[this.nk = this.nk ? 0 : 1], o = drone(this.own, p, { hp: K.hp }); Object.assign(o, { mob: true, K, dog: K === KIND[1], name: K.name, path: null, pi: 0, re: 0, up: 0, ph: rand(0, 6), m: 0, st: rand(1.5, 3), side: Math.random() < .5 ? 1 : -1 }); o.cls = { ...o.cls, id: 'scrap', name: K.name, r: 1.5, h: K.h }; this.mobs.push(o); B.drones.push(o); B.fx.dust(p.x, p.y, p.z, 2.4);
+  }
+  drop(o) { this.dn = this.dn || Math.floor(Math.random() * DROP); if (this.dn++ % DROP) return; this.B.loot.put(o.pos); }
+  update(dt) {
+    const B = this.B; 
+    this.mobs = this.mobs.filter(o => { if (o.alive) return true; this.drop(o); return false; });
+    if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = EVERY; for (let i = 0; i < PACK && this.mobs.length < MAX; i++) this.spawn(); }
+    const C = [0, 0]; for (const o of this.mobs) this.walk(o, dt, C[+o.dog]++);
+    this.mesh.forEach((m, i) => { m.count = i < 2 ? C[0] : i < 3 ? C[1] : C[1] * 2; if (m.count) m.instanceMatrix.needsUpdate = true; });
   }
   // 맴돌다가(0) 멈춰 겨누고(1) 곧게 덤빈다(2). 톱바퀴는 굴러서 들이받고 사냥개는 뛰어올라 문다. 부딪히면 잠깐 비틀거린다(3)
   walk(o, dt, n) { // 한 발 피해는 2 (drones.js fire)

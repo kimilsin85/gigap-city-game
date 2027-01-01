@@ -26,7 +26,7 @@ export function lost(B, o, how) {
 }
 // 자폭: 한가운데 280, 반경 12m 끝에서는 40%
 export function blow(B, o) {
-  const m = o.owner, p = V().copy(o.pos); p.y += MID; lost(B, o, 'boom'); B.smash.blast(p, BLAST.r * .7, BLAST.dmg); B.src = o; const X = B.boss, k = q => BLAST.dmg * (1 - q / BLAST.r * .6);
+  const m = o.owner, p = V().copy(o.pos); p.y += MID; lost(B, o, 'boom'); B.smash.blast(p, BLAST.r * .7, BLAST.dmg, m); B.src = o; const X = B.boss, k = q => BLAST.dmg * (1 - q / BLAST.r * .6);
   if (X?.alive && X.team !== m.team) { const q = Math.max(0, X.dist(p) - 1); if (q < BLAST.r) { B.hitPart = null; B.hurt(X, k(q), m, p, 'splash'); } }
   for (const t of B.soft()) if (t.alive && t.team !== m.team) { B.center(t, a); const q = Math.max(0, a.distanceTo(p) - t.cls.r); if (q < BLAST.r && (q < 3 || sees(p, a))) { B.hurt(t, k(q), m, a.clone(), 'splash'); if (t.rig && t.alive) { d.subVectors(t.pos, p).setY(0).normalize(); t.vel.addScaledVector(d, 14); t.jolt = 1.2; } } }
   B.src = null; const u = B.me; if (u?.alive && (m.me || u.pos.distanceTo(p) < 22)) u.shake = 1;
@@ -34,7 +34,7 @@ export function blow(B, o) {
 function matrix(o) { return M.makeRotationFromEuler(EU.set(o.pitch * .55 + o.tx, o.yaw, o.tz)).setPosition(o.pos.x, o.pos.y + MID, o.pos.z); }
 function fire(B, o, dir, sp) {
   const fx = B.fx, m = o.owner, snd = m.pilot === o ? null : o.pos, G = GUN; o.fireT = G.rate + Math.min(0, Math.max(o.fireT, -.03)); o.ammo--; o.side *= -1; o.kick = 1; matrix(o); b.set(GUNS[0] * o.side, GUNS[1], GUNS[2]).applyMatrix4(M);
-  c.set(dir.x + rand(-sp, sp), dir.y + rand(-sp, sp), dir.z + rand(-sp, sp)).normalize(); const wall = ray(o.eye, c, G.range), t = B.hitMech(o.eye, c, wall, m.team, m), len = B.hitT; B.smash.ray(o.eye, c, len, G.dmg); e.copy(o.eye).addScaledVector(c, len); d.subVectors(e, b); const l = d.length(); d.divideScalar(l || 1);
+  c.set(dir.x + rand(-sp, sp), dir.y + rand(-sp, sp), dir.z + rand(-sp, sp)).normalize(); const wall = ray(o.eye, c, G.range), t = B.hitMech(o.eye, c, wall, m.team, m), len = B.hitT; B.smash.ray(o.eye, c, len, G.dmg, m); e.copy(o.eye).addScaledVector(c, len); d.subVectors(e, b); const l = d.length(); d.divideScalar(l || 1);
   fx.tracer(b, d, l, bulletOf(m, B), .08); if (!(m.pilot === o && B.pilotFP)) fx.muzzle(b, d, .5); fx.flash(b.x, b.y, b.z, 40, .06); S.play('mg', snd, snd ? .55 : .85, 1.08, snd ? .04 : 0); o.gT = .001;
   if (t) { const p = e.clone(); B.dent(t, o.eye, c, p, .55); B.src = o; B.hurt(t, G.dmg, m, p, 'hit'); B.src = null; fx.spark(p.x, p.y, p.z, a.copy(c).negate(), 4, 1); }
   else if (len < G.range - .1) { ray(o.eye, c, G.range); fx.spark(e.x, e.y, e.z, hitN, 3); if (!B.dents.onWall(e, c, .6) && MAP === 'park') fx.mark(e.x, e.y, e.z, hitN, .5); }
