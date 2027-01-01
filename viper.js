@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export const HIP = .36, SH = [.5, 1.74, -.1]; // 허리 축의 높이, 어깨 자리(허리 축 기준)
-const BACK = C('#4a2450', 1.5), SIDE = C('#a04458', 1.35), BELLY = C('#cf8f74', 1.05), BONE = C('#e6d6b2', 1.3), HORN = C('#3a2530', 1.3), GUM = C('#8e1f2c', 1.3), GLOW = C('#7dff00', 3.2), EYE = C('#ffb000', 4.2), mix = (a, b, t) => a.clone().lerp(b, t);
+const BACK = C('#15121a', 1.2), SIDE = C('#4a0f18', 1.25), BELLY = C('#57463f', 1), BONE = C('#8f8068', 1.05), HORN = C('#17110f', 1.2), GUM = C('#5e0d12', 1.2), GLOW = C('#4fb400', 2.3), EYE = C('#ff1400', 3.4), mix = (a, b, t) => a.clone().lerp(b, t);
 
 class Flesh {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.w = []; }
@@ -26,7 +26,7 @@ class Flesh {
 const BODY = [[0, .07, 3.5, .02, .02], [0, .1, 3, .09, .08], [0, .15, 2.4, .17, .14], [0, .21, 1.8, .25, .2], [0, .28, 1.2, .34, .27], [0, .38, .62, .42, .35], [0, .66, .2, .45, .4], [0, 1.08, .16, .41, .38], [0, 1.5, .2, .39, .36], [0, 1.88, .1, .5, .44], [0, 2.18, -.04, .52, .41], [0, 2.44, -.24, .33, .32], [0, 2.62, -.46, .27, .28], [0, 2.72, -.7, .27, .25]];
 export function body(low) { // low: 멀리 있는 것을 그릴 가벼운 몸. 이빨과 등 가시를 뺀다
   const q = new Flesh(), wt = p => [ss(.45, 1.15, p.y), Math.max(0, p.z - .45) / 3.05 * (1 - ss(.45, .9, p.y))], HW = () => [1, 0], m = Math.PI;
-  const skin = (s, t) => { const b = Math.sin(t), c = b > 0 ? mix(SIDE, BACK, ss(0, .6, b)) : mix(SIDE, BELLY, ss(.25, .6, -b)); if (b < -.5) c.multiplyScalar(.78 + .32 * ((s * 24) % 1)); if (Math.abs(b - .2) < .32 && (s * 15) % 1 < .24 && s > .12 && s < .9) return GLOW; return c; };
+  const skin = (s, t) => { const b = Math.sin(t), c = b > 0 ? mix(SIDE, BACK, ss(0, .6, b)) : mix(SIDE, BELLY, ss(.25, .6, -b)); if (b < -.5) c.multiplyScalar(.78 + .32 * ((s * 24) % 1)); if (Math.abs(b - .2) < .32 && (s * 15) % 1 < .11 && s > .12 && s < .9) return GLOW; return c; };
   const C0 = q.loft(BODY, low ? 22 : 50, low ? 7 : 12, skin, wt, (s, t) => { const b = Math.sin(t), e = Math.abs(Math.cos(t)); return 1 + (b < -.45 ? .07 * ((s * 24) % 1) : 0) + .035 * Math.sin(s * 62) * ss(.1, .7, b + .3) + ss(.66, .76, s) * (1 - ss(.78, .86, s)) * (.13 * ss(.3, .9, e) + (b < 0 ? .1 * Math.abs(Math.cos(t * 1)) : 0)); });
   // 등 가시: 꼬리 끝에서 목까지
   if (!low) for (let i = 0; i < 13; i++) { const s = .1 + i * .062, o = C0.getPoint(s), T = C0.getTangent(s), B = V(1, 0, 0).cross(T), r = BODY[Math.round(s * 13)][4], h = .16 + .24 * Math.sin(Math.min(1, s * 1.15) * m), a = o.clone().addScaledVector(B, r * .86); q.horn(a, a.clone().addScaledVector(B, h * .6), a.clone().addScaledVector(B, h).addScaledVector(T, -h * .9), .06 + .035 * s, BACK, BONE, wt(a), 4); }
@@ -42,7 +42,7 @@ export function body(low) { // low: 멀리 있는 것을 그릴 가벼운 몸. �
     // 목깃: 갈비 같은 살대 사이를 얇은 막이 잇는다
     const ray = a => { const x = Math.sin(a) * s, y = Math.cos(a), r = .92 + .12 * Math.sin(a * 2.2); return [V(x * .24, 2.56 + y * .18, -.42), V(x * .62 * r, 2.6 + y * .56 * r, -.28), V(x * 1.02 * r, 2.56 + y * .9 * r, .06)]; }, A = [.34, .78, 1.22, 1.66, 2.06];
     if (!low) for (const a of A) q.horn(...ray(a), .042, BACK, BONE, [1, 0], 5); const web = [], M = low ? 8 : 12, Y = low ? 1 : 3; for (let i = 0; i <= Y; i++) { const k = i / Y; web.push([...Array(M + 1)].map((_, j) => { const u = j / M * 4, e = Math.min(3, Math.floor(u)), f = u - e, R = ray(A[e] + (A[e + 1] - A[e]) * f), dip = 1 - .26 * Math.sin(f * m) * k, kk = k * .93 * dip; return new THREE.QuadraticBezierCurve3(...R).getPoint(kk); })); }
-    if (s < 0) web.forEach(r => r.reverse()); q.grid(web, (k, t) => mix(mix(SIDE, GUM, .5), C('#ff5a78', 1.5), k * .8).multiplyScalar(.72 + .28 * Math.abs(Math.sin(t * 2))), (a, b) => [b * .12, a * .18], HW, false);
+    if (s < 0) web.forEach(r => r.reverse()); q.grid(web, (k, t) => mix(mix(SIDE, GUM, .5), C('#7a1018', 1.3), k * .8).multiplyScalar(.72 + .28 * Math.abs(Math.sin(t * 2))), (a, b) => [b * .12, a * .18], HW, false);
   }
   return q.geometry();
 }
@@ -63,8 +63,8 @@ const HEAD = `attribute vec2 aW; attribute vec3 aA; attribute vec3 aB;
 mat3 vRot(){ vec3 r = aB * aW.x, s = sin(r), c = cos(r); return mat3(c.y,0.,-s.y,0.,1.,0.,s.y,0.,c.y) * mat3(1.,0.,0.,0.,c.x,s.x,0.,-s.x,c.x) * mat3(c.z,s.z,0.,-s.z,c.z,0.,0.,0.,1.); }
 `, BEND = `transformed = vRot() * (transformed - vec3(0., ${HIP}, 0.)) + vec3(0., ${HIP}, 0.); { float t = aW.y, k = aA.y; transformed.x += sin(aA.x - t * 6.2) * (.12 + .42 * k) * min(1., t * 2.2) + aA.z * t * t * 2.2 + sin(aA.x) * .07 * k; transformed.y += .03 * k * max(0., sin(aA.x * 2. - t * 9.)) * t; }`;
 const bend = (m, nor) => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + BEND); if (nor) { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = vRot() * objectNormal;'); glow(s); } }; m.customProgramCacheKey = () => 'viper' + nor; return m; };
-const glow = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += max(vColor.rgb - 1.9, 0.) * .5;'); };
+const glow = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += max(vColor.rgb - 1.5, 0.) * .5 + vec3(.07, .004, .006) * pow(1. - abs(dot(normalize(vViewPosition), normal)), 4.);'); };
 export function skins() {
-  const [n, c] = tex(), o = { vertexColors: true, map: c, normalMap: n, normalScale: new THREE.Vector2(.9, .9), roughness: .42, metalness: 0, side: THREE.DoubleSide }, b = bend(new THREE.MeshStandardMaterial(o), true), a = new THREE.MeshStandardMaterial(o); a.onBeforeCompile = glow; a.customProgramCacheKey = () => 'viperarm';
+  const [n, c] = tex(), o = { vertexColors: true, map: c, normalMap: n, normalScale: new THREE.Vector2(.9, .9), roughness: .46, envMapIntensity: .35, metalness: 0, side: THREE.DoubleSide }, b = bend(new THREE.MeshStandardMaterial(o), true), a = new THREE.MeshStandardMaterial(o); a.onBeforeCompile = glow; a.customProgramCacheKey = () => 'viperarm';
   return { body: b, arm: a, depth: bend(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false) };
 }
