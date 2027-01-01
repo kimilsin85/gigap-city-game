@@ -46,7 +46,7 @@ function leg(i) {
   return q.geometry();
 }
 // 종류별 이름, 내구도, 달리는 속도, 맴도는 거리, 덤비는 거리, 겨누는 시간, 덤비는 시간과 속도, 피해, 밀림
-const KIND = [{ name: '톱바퀴', hp: 150, h: 3.7, sp: 11, far: 20, near: 12, at: 26, aim: .85, dash: 1.15, v: 28, dmg: 22, kick: 13 }, { name: '사냥개', hp: 110, h: 2.7, sp: 16, far: 16, near: 9, at: 18, aim: .5, dash: .7, v: 27, dmg: 16, kick: 7 }];
+const KIND = [{ name: '톱바퀴', hp: 270, h: 3.7, sp: 14, far: 20, near: 12, at: 26, aim: .7, dash: 1.15, v: 32, dmg: 45, kick: 13 }, { name: '사냥개', hp: 200, h: 2.7, sp: 19, far: 16, near: 9, at: 18, aim: .42, dash: .75, v: 31, dmg: 34, kick: 7 }];
 function icon(i) {
   const p = new THREE.Shape(), L = [[[-.3, -.9], [.3, -.9], [.3, -.3], [.9, -.3], [.9, .3], [.3, .3], [.3, .9], [-.3, .9], [-.3, .3], [-.9, .3], [-.9, -.3], [-.3, -.3]], [[-.35, -.95], [.35, -.95], [.35, .05], [.9, .05], [0, 1], [-.9, .05], [-.35, .05]], [[0, -1], [.55, -.55], [.8, 0], [.8, .75], [0, 1], [-.8, .75], [-.8, 0], [-.55, -.55]]][i];
   L.forEach(([x, y], j) => j ? p.lineTo(x, y) : p.moveTo(x, y)); if (i === 2) { const h = new THREE.Path(); [[0, -.55], [-.36, -.2], [-.42, .45], [0, .6], [.42, .45], [.36, -.2]].forEach(([x, y], j) => j ? h.lineTo(x, y) : h.moveTo(x, y)); p.holes.push(h); }
@@ -97,10 +97,10 @@ export class Scrap {
     this.mesh.forEach((m, i) => { m.count = i < 2 ? C[0] : i < 3 ? C[1] : C[1] * 2; if (m.count) m.instanceMatrix.needsUpdate = true; });
   }
   // 맴돌다가(0) 멈춰 겨누고(1) 곧게 덤빈다(2). 톱바퀴는 굴러서 들이받고 사냥개는 뛰어올라 문다. 부딪히면 잠깐 비틀거린다(3)
-  walk(o, dt, n) { // 한 발 피해는 2 (drones.js fire)
+  walk(o, dt, n) { // 한 발 피해는 5 (drones.js fire)
     const B = this.B, P = o.pos, K = o.K, dog = o.dog; o.up = Math.min(1, o.up + dt * 1.6); o.hurt = Math.max(0, o.hurt - dt); o.mark -= dt; o.spot -= dt; o.st -= dt;
     if ((o.look = (o.look || 0) - dt) <= 0) { o.look = rand(.4, .7); let q = 1e9; if (o.m !== 1 && o.m !== 2) o.tgt = null; for (const m of o.tgt ? [] : B.mechs) if (m.alive && m.safe <= 0) { const r = m.pos.distanceTo(P); if (r < q) { q = r; o.tgt = m; } } o.see = !!o.tgt && (c.copy(P).setY(P.y + 1.9), sees(c, B.center(o.tgt, a))); }
-    const T = o.tgt?.alive ? o.tgt : null, x = T ? T.pos.x - P.x : 0, z = T ? T.pos.z - P.z : 0, l = Math.hypot(x, z) || 1, go = m => { o.m = m; o.st = [rand(1.6, 3), K.aim, K.dash, dog ? .45 : .9][m]; }; let gx = 0, gz = 0, sp = K.sp * o.up, turn = 4;
+    const T = o.tgt?.alive ? o.tgt : null, x = T ? T.pos.x - P.x : 0, z = T ? T.pos.z - P.z : 0, l = Math.hypot(x, z) || 1, go = m => { o.m = m; o.st = [rand(1, 1.9), K.aim, K.dash, dog ? .45 : .9][m]; }; let gx = 0, gz = 0, sp = K.sp * o.up, turn = 4;
     if (o.m === 0) {
       if (T && o.see && l < 34) { o.path = null; const k = l > K.far ? 1 : l < K.near ? -.8 : 0; gx = x / l * k - z / l * o.side * .9; gz = z / l * k + x / l * o.side * .9; if (o.st <= 0 && o.up >= 1 && l < K.at && Math.abs(T.pos.y - P.y) < 4) { go(1); o.t = 0; o.n = 5; } }
       else if (T) { if ((o.re -= dt) <= 0 || !o.path) { o.re = rand(2.5, 3.5); o.path = findPath(P.x, P.z, T.pos.x, T.pos.z, P.y, T.pos.y); o.pi = 1; } if (o.path && o.pi < o.path.length) { cellPos(o.path[o.pi], a); const u = a.x - P.x, w = a.z - P.z, r = Math.hypot(u, w); if (r < 1.8) o.pi++; gx = u / (r || 1); gz = w / (r || 1); } }
@@ -111,7 +111,7 @@ export class Scrap {
     if (push > .02 && o.m === 0) { if ((o.wall = (o.wall || 0) + dt) > .5) { o.side *= -1; o.wall = 0; } } else if (o.m === 2 && push > .25) { go(3); o.vel.multiplyScalar(-.3); S.crash(P, .4); B.fx.spark(P.x, P.y + 1.8, P.z, UP, 10, 1); }
     for (const m of [...B.mechs, ...this.mobs]) {
       if (m === o || !m.alive || Math.abs(m.pos.y - P.y) > 3) continue; const u = P.x - m.pos.x, w = P.z - m.pos.z, r = Math.hypot(u, w) || 1, R = m.cls.r + 1.5; if (r >= R) continue; P.x += u / r * (R - r); P.z += w / r * (R - r); if (o.m !== 2 || m.mob) continue;
-      a.set(P.x - u / r, P.y + 1.9, P.z - w / r); B.hurt(m, m.bot ? K.dmg * .4 : K.dmg, o, a, 'splash'); B.fx.spark(a.x, a.y, a.z, UP, 14, 1); S.crash(m.me ? null : P, .7); if (!m.bot) m.kD = m.kT = .2; m.kx = -u / r * K.kick; m.kz = -w / r * K.kick; if (m.me) m.shake = Math.max(m.shake, .6); go(3); o.vel.set(u / r * 11, 0, w / r * 11);
+      a.set(P.x - u / r, P.y + 1.9, P.z - w / r); B.hurt(m, m.bot ? K.dmg * .24 : K.dmg, o, a, 'splash'); B.fx.spark(a.x, a.y, a.z, UP, 14, 1); S.crash(m.me ? null : P, .7); if (!m.bot) m.kD = m.kT = .2; m.kx = -u / r * K.kick; m.kz = -w / r * K.kick; if (m.me) m.shake = Math.max(m.shake, .6); go(3); o.vel.set(u / r * 11, 0, w / r * 11);
     }
     P.y += (groundAt(P.x, P.z, P.y) - P.y) * Math.min(1, dt * 14); const v = Math.hypot(o.vel.x, o.vel.z), y0 = o.yaw, face = o.m === 1 && T;
     if (o.m !== 3) { const ty = face ? Math.atan2(-x, -z) : v > 1 ? Math.atan2(-o.vel.x, -o.vel.z) : o.yaw; o.yaw += clamp(wrap(ty - o.yaw), -turn * dt, turn * dt); }

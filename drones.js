@@ -62,6 +62,6 @@ export class Drones {
   fire(o, at) {
     const B = this.B, fx = B.fx, w = o.guard ? 1.2 : 1.6; o.n = (o.n || 5) - 1; o.t = o.n > 0 ? .1 : rand(1.5, 2.3); b.set(o.n % 2 ? .26 : -.26, .3, -1.2); if (o.mob) o.dog ? b.set(o.n % 2 ? .42 : -.42, 2, -1.5) : b.set(o.n % 2 ? 1.18 : -1.18, 1.83, -1.9); b.applyAxisAngle(UP, o.yaw).add(o.pos); d.set(at.x + rand(-w, w), at.y + rand(-w, w) * .75, at.z + rand(-w, w)).sub(b); const L = d.length(); d.divideScalar(L);
     const l = ray(b, d, L + 5), h = B.hitMech(b, d, l, o.team, o.owner), t = B.hitT; if (!h && l < L + 4.9) B.dents.onWall(e.copy(b).addScaledVector(d, l), d, .5); fx.tracer(b, d, t, bulletOf(o, B), .08); fx.muzzle(b, d, o.guard ? .45 : .6); S.play('g-enemy', o.pos, o.guard ? .3 : .45, o.guard ? 1.25 : .95, .04);
-    if (h) { e.copy(b).addScaledVector(d, t); fx.spark(e.x, e.y, e.z, UP, 3, 1); const was = h.alive; B.dent(h, b, d, e, .34); B.hurt(h, o.mob ? (h.bot ? .8 : 2) : 4, o, e, 'hit'); if (was && !h.alive && o.guard && !h.drone) o.owner.kills++; }
+    if (h) { e.copy(b).addScaledVector(d, t); fx.spark(e.x, e.y, e.z, UP, 3, 1); const was = h.alive; B.dent(h, b, d, e, .34); B.hurt(h, o.mob ? (h.bot ? 1 : 5) : 4, o, e, 'hit'); if (was && !h.alive && o.guard && !h.drone) o.owner.kills++; }
   }
 }
