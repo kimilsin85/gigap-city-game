@@ -1,6 +1,6 @@
-// 생존 전용 괴물 '바이퍼': 뱀처럼 기어 오는 기계 괴물 떼. 몸을 세우고 낫 팔로 내리찍는다
+// 생존 전용 괴물 '바이퍼': 뱀처럼 기어 오는 생물 떼(모습은 viper.js). 몸을 세우고 낫 팔로 내리찍는다
 import * as THREE from 'three';
-import { Builder, col } from './geo.js';
+import { body, arm, skins, HIP, SH } from './viper.js';
 import { W, D, groundAt, pushOut, ray, sees, findPath, cellPos, nearCell } from './world.js';
 import { drone } from './drones.js';
 import * as S from './sound.js';
@@ -12,40 +12,14 @@ const KIND = [{ hp: 60, z: 1, sp: 10, dmg: 11, bot: 2.5, spit: 9 }, { hp: 42, z:
 const SPIT = { near: 11, far: 38, v: 30, g: 16, r: 2.6, max: 14, gap: .25 }; // 독 액체: 쏘는 거리(m), 나는 속도, 처지는 정도, 튀는 반경, 한꺼번에 나는 수, 떼 전체의 발사 간격(초)
 const DEAD = 1.5, POOL = ZMAX + 24;
 
-const VI = col('#4a3a78', 1.75), BK = col('#1c1a26', 1.4), CH = col('#b9bec8', 1.45), CD = col('#646872', 1.35), RE = col('#ff1408', 3.6), AC = col('#9cf000', 2.1), MG = col('#ff0870', 2.8);
-function seg(q, a, b, w, d, c, o = {}) { const p = new THREE.Vector3(...a), e = new THREE.Vector3(...b), n = e.clone().sub(p), l = n.length(); n.normalize(); const x = new THREE.Vector3(1, 0, 0).addScaledVector(n, -n.x).normalize(), z = new THREE.Vector3().crossVectors(x, n), u = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, z)); p.add(e).multiplyScalar(.5); q.box(w, l, d, c, { x: p.x, y: p.y, z: p.z, rx: u.x, ry: u.y, rz: u.z, c: Math.min(w, d) * .2, ...o }); }
-const mk = () => { const q = new Builder(.3); q.hull = true; q.tile = 2; return q; };
-const line = (q, L, w, c) => { for (let i = 1; i < L.length; i++) seg(q, L[i - 1], L[i], w, w, c, { c: 0 }); };
-// 곧추세운 몸통과 머리. 원점은 몸이 땅에서 일어서는 자리
-function torso() {
-  const q = mk(), B = [[0, -.12, .3], [0, .34, .4], [0, .78, .3], [0, 1.16, .1], [0, 1.5, -.06]];
-  for (let i = 1; i < 5; i++) { const w = .5 + i * .07, a0 = B[i - 1], b0 = B[i]; seg(q, a0, b0, w, .5, VI, { c: .1, tx: 1.14, tz: 1.12 }); seg(q, [0, a0[1] + .04, a0[2] - .27], [0, b0[1] - .03, b0[2] - .3], w * .62, .09, i % 2 ? CH : CD, { tx: 1.15, c: 0 }); q.both(s => line(q, [[s * (w / 2 + .02), a0[1] + .06, a0[2] - .1], [s * (w / 2 + .07), b0[1], b0[2] - .12]], .05, i % 2 ? AC : BK)); }
-  for (let i = 0; i < 4; i++) seg(q, [0, .3 + i * .36, .6 - i * .1], [0, .52 + i * .38, .94 - i * .07], .07, .24, i % 2 ? BK : CD, { tz: .12, c: 0 }); // 등뼈 가시
-  q.box(1.02, .46, .62, VI, { y: 1.6, z: -.06, rx: -.18, c: .15, tx: .8, tz: .8 }).box(.5, .34, .1, BK, { y: 1.52, z: -.38, rx: .1, c: .04 }).cyl(.11, .11, .1, MG, { y: 1.53, z: -.43, n: 2 }); q.both(s => q.box(.36, .34, .46, BK, { x: s * .6, y: 1.62, z: -.06, rz: s * -.3, c: .09, tx: .75 }).box(.28, .05, .05, MG, { x: s * .62, y: 1.7, z: -.3, rz: s * -.3, c: 0 }));
-  seg(q, [0, 1.7, .02], [0, 2.06, -.3], .3, .32, BK, { c: .06 }); q.both(s => line(q, [[s * .17, 1.66, -.12], [s * .2, 1.94, -.36], [s * .13, 2.06, -.6]], .05, AC));
-  for (let i = 0; i < 7; i++) { const t = (i - 3) * .47, x = Math.sin(t), y = Math.cos(t), r = i % 2 ? .82 : .98; seg(q, [x * .2, 2.02 + y * .14, -.24], [x * r, 2.06 + y * r * .8, .12], .2, .06, i % 2 ? BK : VI, { tx: .25, c: 0 }); line(q, [[x * .26, 2.06 + y * .2, -.29], [x * r * .86, 2.06 + y * r * .69, .02]], .032, i % 2 ? RE : MG); } // 목 뒤로 펼친 칼날 깃
-  q.box(.5, .36, .62, VI, { y: 2.2, z: -.62, rx: -.14, c: .11, tx: .68, tz: .9 }).box(.38, .2, .5, CH, { y: 2.12, z: -1.08, rx: -.24, c: .05, tx: .6, tz: .8 }).box(.16, .07, .9, BK, { y: 2.36, z: -.74, rx: -.2, c: .02 }); // 길쭉한 머리
-  q.both(s => { for (let i = 0; i < 3; i++) q.box(.05, .065, .17, RE, { x: s * (.25 - i * .035), y: 2.24 - i * .035, z: -.74 - i * .2, rx: -.3, c: 0 }); // 여섯 눈
-    seg(q, [s * .2, 2.02, -.62], [s * .27, 1.86, -1.02], .1, .16, CD, { c: 0 }); seg(q, [s * .27, 1.86, -1.02], [s * .1, 1.88, -1.4], .07, .13, CH, { tz: .3, c: 0 }); for (let i = 0; i < 3; i++) seg(q, [s * (.24 - i * .04), 1.9, -1.02 - i * .12], [s * (.13 - i * .03), 1.84, -1.06 - i * .12], .035, .05, CH, { c: 0 }); });
-  return q.geometry();
-}
-// 낫 팔. 원점은 어깨, 아래로 늘어뜨린 자세
-function claw(s) {
-  const q = mk(); q.cyl(.16, .16, .3, CD, { ry: Math.PI / 2, n: 4 }); seg(q, [0, 0, 0], [s * .1, -.58, .2], .2, .24, VI, { c: .05 }); q.cyl(.14, .14, .26, BK, { x: s * .1, y: -.6, z: .2, ry: Math.PI / 2, n: 4 }); seg(q, [s * .1, -.6, .2], [s * .08, -1.06, -.24], .19, .25, BK, { c: .05 }); line(q, [[s * .2, -.56, .14], [s * .19, -1.02, -.2]], .045, AC);
-  const L = [[s * .08, -.86, .1], [s * .08, -1.32, -.42], [s * .08, -1.86, -.7], [s * .06, -2.42, -.72]]; for (let i = 1; i < 4; i++) { const w = [.34, .3, .2][i - 1]; seg(q, L[i - 1], L[i], .075, w, CH, { tz: i === 3 ? .06 : .9, c: 0 }); const u = L[i - 1].slice(), v = L[i].slice(); u[2] -= w * .46; v[2] -= i === 3 ? 0 : w * .42; seg(q, u, v, .035, .04, MG, { c: 0 }); } return q.geometry();
-}
-// 꼬리 마디와 꼬리 끝. 앞(-z)이 몸 쪽
-function link() { const q = mk(); q.box(.62, .44, .46, VI, { c: .12, tx: .7, tz: .86 }).box(.46, .12, .4, CD, { y: -.2, c: 0 }); seg(q, [0, .16, -.08], [0, .42, .18], .06, .22, BK, { tz: .1, c: 0 }); q.both(s => q.box(.04, .07, .3, AC, { x: s * .3, y: .02, c: 0 })); return q.geometry(); }
-function sting() { const q = mk(); seg(q, [0, 0, -.16], [0, .1, .3], .26, .24, BK, { tx: .7, tz: .7 }); seg(q, [0, .1, .28], [0, .5, .66], .1, .2, CH, { tx: .3, tz: .1, c: 0 }); line(q, [[0, .12, .2], [0, .46, .56]], .05, MG); return q.geometry(); }
-const HIP = .36, SH = [.68, 1.62, -.12], TAIL = 7;
 
 export class Horde {
   constructor(B, mat) {
     this.B = B; this.t = 9; this.L = []; this.gone = []; this.dn = 0; this.n = 0; this.turn = 0; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '바이퍼' };
-    this.mesh = [torso(), claw(1), claw(-1), link(), sting()].map((g, i) => { const o = new THREE.InstancedMesh(g, mat, POOL * (i === 3 ? TAIL : 1)); o.count = 0; o.frustumCulled = false; o.castShadow = i !== 1 && i !== 2; B.scene.add(o); return o; });
+    this.skin = skins(); this.mesh = [body(), arm(1), arm(-1), body(true)].map((g, i) => { const B0 = !(i % 3); const o = new THREE.InstancedMesh(g, B0 ? this.skin.body : this.skin.arm, POOL); o.count = 0; o.frustumCulled = false; o.castShadow = B0; if (B0) { o.customDepthMaterial = this.skin.depth; for (const k of ['aA', 'aB']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(POOL * 3), 3); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } } B.scene.add(o); return o; });
     this.goo = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 12, 9), new THREE.MeshStandardMaterial({ color: '#6fd400', emissive: '#3f9a00', emissiveIntensity: .8, roughness: .15 }), SPIT.max); this.goo.count = 0; this.goo.frustumCulled = false; B.scene.add(this.goo); this.G = []; this.gT = 0;
   }
-  clear() { this.goo.material.dispose(); this.G = []; for (const o of [...this.mesh, this.goo]) { this.B.scene.remove(o); o.geometry.dispose(); o.dispose(); } for (const o of this.L) o.alive = false; this.L = []; this.gone = []; }
+  clear() { this.goo.material.dispose(); for (const k in this.skin) this.skin[k].dispose(); this.G = []; for (const o of [...this.mesh, this.goo]) { this.B.scene.remove(o); o.geometry.dispose(); o.dispose(); } for (const o of this.L) o.alive = false; this.L = []; this.gone = []; }
   // 한 떼는 한쪽에서 함께 나온다
   pack(again = 0) {
     const B = this.B, X = B.mechs.filter(m => m.alive); if (!X.length) return; const g = B.me.alive && Math.random() < .6 ? B.me : X[Math.floor(Math.random() * X.length)], p = V(); let best = -1e9;
@@ -57,17 +31,17 @@ export class Horde {
     const K = KIND[k], o = drone(this.own, p, { hp: K.hp }), z = K.z * rand(.93, 1.08); Object.assign(o, { mob: true, zom: this, K, z, name: '바이퍼', up: 0, ph: rand(0, 6), at: -1, cd: rand(.2, .8), sp0: rand(1.5, 4.5), sa: -1, wob: rand(0, 6), sp: K.sp * rand(.85, 1.15), re: rand(0, 1), path: null, yaw: rand(0, 6) });
     o.cls = { ...o.cls, id: 'scrap', name: '바이퍼', r: 1.1 * z, h: 3.7 * z }; this.L.push(o); this.B.drones.push(o); this.B.fx.dust(p.x, p.y, p.z, 1.2);
   }
-  // 쓰러질 때: 불꽃 대신 살점과 쇳조각. 한꺼번에 많이 쓰러져도 가볍게
+  // 쓰러질 때: 불꽃 대신 살점과 독 피. 한꺼번에 많이 쓰러져도 가볍게
   die(o) {
-    const B = this.B, P = o.pos, z = o.z; o.dt = 0; if (this.gone.length < POOL - ZMAX) this.gone.push(o); for (let i = 0; i < 7; i++) { const r = i < 4; B.fx.add(P.x, P.y + 2 * z, P.z, rand(-7, 7), rand(3, 10), rand(-7, 7), rand(.5, .9), .3 * z, .12, r ? .2 : .3, r ? .24 : .1, r ? .1 : .06, .95, 1, 0, .8, 24); } B.fx.spark(P.x, P.y + 2 * z, P.z, UP, 5, 1);
+    const B = this.B, P = o.pos, z = o.z; o.dt = 0; if (this.gone.length < POOL - ZMAX) this.gone.push(o); for (let i = 0; i < 7; i++) { const r = i < 4; B.fx.add(P.x, P.y + 2 * z, P.z, rand(-7, 7), rand(3, 10), rand(-7, 7), rand(.5, .9), .3 * z, .12, r ? .3 : .42, r ? .03 : .9, r ? .04 : .04, .95, 1, 0, .8, 24); }
     S.play('hit-h', P, .5, .72, .05); S.play('st-l', P, .6, .7, .05); if (++this.dn % ZDROP === 0) B.loot.put(P);
   }
   update(dt) {
     const B = this.B; this.L = this.L.filter(o => o.alive); this.turn++;
     if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = ZEVERY; this.pack(); }
-    this.asked = false; let n = 0; for (const o of this.L) { this.walk(o, dt); this.pose(o, n++); }
+    this.asked = false; this.nb = [0, 0]; let n = 0; for (const o of this.L) { this.walk(o, dt); this.pose(o, n++); }
     this.gone = this.gone.filter(o => { if ((o.dt += dt) > DEAD) return false; this.pose(o, n++); return true; });
-    this.globs(dt); this.mesh.forEach((m, i) => { m.count = i === 3 ? n * TAIL : n; if (n) m.instanceMatrix.needsUpdate = true; });
+    this.globs(dt); this.mesh.forEach((m, i) => { m.count = i % 3 ? n : this.nb[i && 1]; if (n && !(i % 3)) m.geometry.attributes.aA.needsUpdate = m.geometry.attributes.aB.needsUpdate = true; if (n) m.instanceMatrix.needsUpdate = true; });
   }
   walk(o, dt) {
     const B = this.B, P = o.pos, K = o.K, Z = o.z; o.up = Math.min(1, o.up + dt * 1.1); o.hurt = Math.max(0, o.hurt - dt); o.mark -= dt; o.spot -= dt; o.cd -= dt; o.re -= dt;
@@ -100,11 +74,11 @@ export class Horde {
   }
   // 몸을 세우고 꼬리를 물결치며 기어간다. 때릴 때는 낫 팔을 치켜들었다가 몸을 숙이며 내리찍는다. 쓰러지면 옆으로 넘어가 땅으로 꺼진다
   pose(o, n) {
-    const P = o.pos, Z = o.z, d = o.alive ? 0 : Math.min(1, o.dt / .45), k = Math.min(1, (o.v || 0) / 5), g = o.ph * .8, s = Math.sin(g), A = o.at >= 0 ? o.at : 0, up = A ? A < .3 ? A / .3 : Math.max(0, 1 - (A - .3) / .12) : 0, dn = A > .3 ? Math.max(0, 1 - (A - .3) / .5) : 0;
+    const B = this.B, P = o.pos, Z = o.z, d = o.alive ? 0 : Math.min(1, o.dt / .45), k = Math.min(1, (o.v || 0) / 5), g = o.ph * .8, s = Math.sin(g), A = o.at >= 0 ? o.at : 0, up = A ? A < .3 ? A / .3 : Math.max(0, 1 - (A - .3) / .12) : 0, dn = A > .3 ? Math.max(0, 1 - (A - .3) / .5) : 0;
     const y = P.y - (1 - o.up) * 3.9 * Z - Math.max(0, o.dt - .6 || 0) * 1.4, w0 = wrap(o.yaw - (o.y0 ?? o.yaw)); o.y0 = o.yaw; o.bend = (o.bend || 0) * .9 + clamp(w0 * 3, -.5, .5) * .1;
     Q.makeRotationFromEuler(E.set(0, o.yaw, 0)).scale(s3.setScalar(Z)).setPosition(P.x, y, P.z); const put = (i, j, px, py, pz, rx, ry, rz, par, z = 1) => { M.makeRotationFromEuler(E.set(rx, ry, rz, 'YXZ')).scale(s3.setScalar(z)).setPosition(px, py, pz).premultiply(par); this.mesh[i].setMatrixAt(j, M); };
-    T4.makeRotationFromEuler(E.set(-.1 - k * .2 + up * .28 - dn * .5 + (o.sa >= 0 ? o.sa < .5 ? o.sa * .9 : -Math.max(0, .85 - o.sa) * 1.3 : 0) + o.hurt * 2, s * .16 * k + Math.sin(g * .5 + o.wob) * .07, s * -.1 * k + d * 1.35, 'YXZ')).setPosition(s * .1 * k, HIP, 0).premultiply(Q); this.mesh[0].setMatrixAt(n, T4);
-    for (const e of [1, -1]) put(e > 0 ? 1 : 2, n, SH[0] * e, SH[1], SH[2], .95 + Math.sin(g + e) * .16 + up * 1.5 - d * .4, 0, e * (.2 - up * .1), T4);
-    let x = s * .1 * k, z = .34; for (let i = 0; i <= TAIL; i++) { const t = (i + 1) / TAIL, a1 = Math.sin(g - i * .85) * (.22 + .5 * k) * Math.min(1, t * 1.8) * (1 - d * .7) + o.bend * i * .4, c1 = 1.12 - t * .62; x += Math.sin(a1) * .4 * c1; z += Math.cos(a1) * .4 * c1; if (i < TAIL) put(3, n * TAIL + i, x, .2 * c1 + Math.max(0, .14 - i * .1), z, i ? 0 : .35, a1, 0, Q, c1); else put(4, n, x, .11, z - .1, .1, a1, 0, Q); } E.order = 'XYZ';
+    const cam = B.fx.cam, far = +(cam.position.distanceTo(P) * cam.fov > 1800), q = this.mesh[far * 3].geometry.attributes, j = this.nb[far]++, rx = -.06 - k * .2 + up * .28 - dn * .5 + (o.sa >= 0 ? o.sa < .5 ? o.sa * .9 : -Math.max(0, .85 - o.sa) * 1.3 : 0) + o.hurt * 2, ry = s * .16 * k + Math.sin(g * .5 + o.wob) * .07, rz = s * -.1 * k + d * 1.35;
+    this.mesh[far * 3].setMatrixAt(j, Q); q.aA.setXYZ(j, g, k * (1 - d * .7), o.bend); q.aB.setXYZ(j, rx, ry, rz); T4.makeRotationFromEuler(E.set(rx, ry, rz, 'YXZ')).setPosition(s * .07 * k, HIP, 0).premultiply(Q);
+    for (const e of [1, -1]) put(e > 0 ? 1 : 2, n, SH[0] * e, SH[1], SH[2], .95 + Math.sin(g + e) * .16 + up * 1.5 - d * .4, 0, e * (.2 - up * .1), T4); E.order = 'XYZ';
   }
 }
