@@ -148,7 +148,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   }
   // 멀리 보이는 도시와 크레인
 
-  extras(map, B, brk);
+  extras(map, B, brk); bigOne(map, B);
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, ...o });
   const T = (n, srgb) => { const t = tex[n]; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const add = (b, m, sh = true) => { if (!b.p.length) return; const g = b.geometry(), o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = sh; o.matrixAutoUpdate = false; scene.add(o); b.mesh = o; return o; };
@@ -173,7 +173,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     const lo = t.lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = t.hi = new THREE.Vector3(-1e9, -1e9, -1e9), F = t.foot = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }, v = new THREE.Vector3(); if (t.tree) { const q = t.tree; lo.set(q.x - .8, 0, q.z - .8); hi.set(q.x + .8, q.H * .8, q.z + .8); t.m0 = q.m.clone(); t.leaf = new THREE.Color(q.k === 'pine' ? '#6f8a5a' : '#b59a48'); Object.assign(F, { x0: q.x - .5, x1: q.x + .5, z0: q.z - .5, z1: q.z + .5 }); t.c = lo.clone().add(hi).multiplyScalar(.5); continue; }
     if (t.rub) { const r = t.rub, g = r.b.mesh.geometry.attributes; r.pos = g.position; r.nor = g.normal; r.col = g.color; r.mesh = r.b.mesh; delete r.b; }
     t.parts = t.parts.filter(r => r.b.mesh); for (const r of t.parts) { const g = r.b.mesh.geometry.attributes; r.pos = g.position; r.col = g.color; r.mesh = r.b.mesh; if (r.b === B.leaf) { t.leaf = new THREE.Color().fromArray(g.color.array, r.i * 3); } delete r.b; for (let i = r.i; i < r.i + r.n; i++) { v.fromBufferAttribute(g.position, i); lo.min(v); hi.max(v); } }
-    for (const r of t.parts) for (let i = r.i; i < r.i + r.n; i++) { v.fromBufferAttribute(r.pos, i); if (v.y > lo.y + 1.6) continue; F.x0 = Math.min(F.x0, v.x); F.x1 = Math.max(F.x1, v.x); F.z0 = Math.min(F.z0, v.z); F.z1 = Math.max(F.z1, v.z); } t.c = lo.clone().add(hi).multiplyScalar(.5);
+    for (const r of t.parts) for (let i = r.i; i < r.i + r.n; i++) { v.fromBufferAttribute(r.pos, i); if (v.y > lo.y + 1.6) continue; F.x0 = Math.min(F.x0, v.x); F.x1 = Math.max(F.x1, v.x); F.z0 = Math.min(F.z0, v.z); F.z1 = Math.max(F.z1, v.z); } t.c = lo.clone().add(hi).multiplyScalar(.5); if (t.big) { const q = t.big; Object.assign(F, { x0: q.x - q.w / 2, x1: q.x + q.w / 2, z0: q.z - q.d / 2, z1: q.z + q.d / 2 }); t.c.set(q.x, q.H / 2, q.z); }
   }
   bakeNav();
 }
@@ -185,6 +185,20 @@ function rubble(kind, parts, P) {
   const N = RUB[kind]; if (!N || !parts.length) return null; const i = P.p.length / 3, src = parts.filter(r => r.b.p !== undefined), c0 = src[0].b.p, o = src[0].i * 3, at = [c0[o], .2, c0[o + 2]];
   for (let k = 0; k < N; k++) { const r = src[k % 3 ? 0 : k % src.length], q = (r.i + Math.floor(((k * .618) % 1) * r.n)) * 3, c = [r.b.c[q], r.b.c[q + 1], r.b.c[q + 2]].map(v => Math.min(1, v)); for (let j = 0; j < 36; j++) { P.p.push(...at); P.n.push(CUBE.n[j * 3], CUBE.n[j * 3 + 1], CUBE.n[j * 3 + 2]); P.u.push(k * .37 + (CUBE.n[j * 3] ? CUBE.p[j * 3 + 2] : CUBE.p[j * 3]) * .15, k * .21 + (CUBE.n[j * 3 + 1] ? CUBE.p[j * 3 + 2] : CUBE.p[j * 3 + 1]) * .15); P.c.push(...c); } }
   return { b: P, i, n: N * 36 };
+}
+// 맵마다 정해진 한 채는 공격이 쌓이면 무너진다: [x, z, 너비, 깊이, 높이, 바닥 높이, 길 쪽으로 튀어나온 간판까지, 조각 수]
+const BIG = { dock: [-38, 30, 16, 16, 16, 0, 1, 90], gangnam: [-21, 21, 24, 14, 35.2, 0, 2.6, 150], tokyo: [57.6, 20.75, 11, 12.5, 22.4, 0, 2.6, 90], park: [8, -38, 12, 7, 5.4, 0, 5, 60], mars: [152, 30, 7, 7, 41.6, 1.6, 3.4, 80] };
+function bigOne(map, B) {
+  if (!BIG[map]) return; const [x, z, w, d, H, y0, out, N] = BIG[map], side = -Math.sign(z), all = map === 'dock' || map === 'mars', i = boxes.findIndex(b => Math.abs(b.x0 + b.x1 - x * 2) < .2 && Math.abs(b.z0 + b.z1 - z * 2) < .2 && Math.abs(b.x1 - b.x0 - w) < .2 && Math.abs(b.y1 - y0 - H + y0) < .3); if (i < 0) return console.warn('big', map);
+  if (map !== 'mars' && map !== 'park') for (let k = 0, n = Math.floor(w / 1.2), a = w / n; k < n; k++) { const o = { x: x - w / 2 + a * (k + .5), z: z + side * (d / 2 + (all ? .5 : 1.5)), c: 0 }; B.prop.box(a, .5, .12, k % 2 ? col('#22211f') : col('#e0aa2c'), { ...o, y: 1.15 }); if (k % 3 === 1) B.prop.box(.12, 1.1, .5, col('#5c6166'), { ...o, y: .56 }); } // 곧 무너질 건물이라는 노랑·검정 가림막
+  const e = map === 'park' ? .75 : .45, mx = all ? out : e, x0 = x - w / 2 - mx, x1 = x + w / 2 + mx, z0 = z - d / 2 - (all || side < 0 ? out : e), z1 = z + d / 2 + (all || side > 0 ? out : e), own = new Map(), parts = [];
+  for (const t of things) for (const r of [...t.parts, t.rub]) if (r) { if (!own.has(r.b)) own.set(r.b, []); own.get(r.b).push([r.i, r.i + r.n]); }
+  for (const b of new Set(Object.values(B))) { const P = b.p, O = own.get(b) || []; let run = null; for (let v = 0; v < P.length / 3; v += 3) { let ok = !O.some(o => v >= o[0] && v < o[1]), hi = 0; for (let k = 0; ok && k < 3; k++) { const o = (v + k) * 3, y = P[o + 1]; ok = P[o] > x0 && P[o] < x1 && P[o + 2] > z0 && P[o + 2] < z1 && y >= y0 - .01 && y < H + 10; hi = Math.max(hi, y); } if (ok && hi > y0 + .35) { if (run && run.i + run.n === v) run.n += 3; else parts.push(run = { b, i: v, n: 3 }); } } }
+  // 잔해: 회색 콘크리트 조각. 두 무더기는 숨을 수 있을 만큼 쌓인다
+  let s = 17; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, P = B.prop, i0 = P.p.length / 3, pal = map === 'mars' ? ['#d9d6cf', '#c9c4ba', '#b5532a', '#4a4d50', '#8d8f90'] : map === 'park' ? ['#d8d4c8', '#8b8578', '#33424a', '#6a3d2a'] : ['#8f8a80', '#a39c8e', '#77736b', '#6a6763', '#4b4a48', '#8a5a44'];
+  for (let k = 0; k < N; k++) { const c = col(pal[Math.floor(r() * pal.length)], .75 + r() * .45); for (let j = 0; j < 36; j++) { P.p.push(x, y0 + .2, z); P.n.push(CUBE.n[j * 3], CUBE.n[j * 3 + 1], CUBE.n[j * 3 + 2]); P.u.push(k * .37 + (CUBE.n[j * 3] ? CUBE.p[j * 3 + 2] : CUBE.p[j * 3]) * .35, k * .21 + (CUBE.n[j * 3 + 1] ? CUBE.p[j * 3 + 2] : CUBE.p[j * 3 + 1]) * .35); P.c.push(c.r, c.g, c.b); } }
+  const mw = Math.min(5.5, w * .36), md = Math.min(4.6, d * .55), mound = (w > 9 ? [[-.27, .12 * side], [.27, -.1 * side]] : [[0, 0]]).map(([a, b]) => { const X = x + a * w, Z = z + b * d; return { floor: 0, x0: X - mw / 2, x1: X + mw / 2, y0: 0, y1: y0 + 2.5, z0: Z - md / 2, z1: Z + md / 2 }; });
+  things.push({ kind: 'big', big: { x, z, w, d, H, y0, side, mound, boom: map === 'mars' }, parts, boxes: [boxes[i]], rub: { b: P, i: i0, n: N * 36 } });
 }
 // 맵마다 나무와 부술 것을 더 놓는다. 부딪히면 쓰러지거나 부서지므로 길은 막지 않는다
 function extras(map, B, brk) {

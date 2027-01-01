@@ -333,7 +333,7 @@ function draw() {
   gl.info.reset(); gl.clear(); gl.render(scene, cam); if (snapT === .001) snapNow(); if (fp && !tp && zoomK < .5) { gl.clearDepth(); gl.render(vm, vcam); }
 }
 function loop(t) {
-  requestAnimationFrame(loop); const ms = t - last; last = t; if (state === 'load' || document.hidden) return; const dt = clamp(ms / 1000, .001, .25); if (Q.mode === 'auto' && state === 'play' && !bench) autoQ(ms); if (Q.sh > 1 && ++shN % Q.sh === 0) gl.shadowMap.needsUpdate = true; step(dt); if (B?.smash.dirty) { B.smash.dirty = false; if (!gl.shadowMap.autoUpdate && Q.sh !== 0) gl.shadowMap.needsUpdate = true; } draw(); if (ms > 400) return;
+  requestAnimationFrame(loop); const ms = t - last; last = t; if (state === 'load' || document.hidden) return; const dt = clamp(ms / 1000, .001, .25); if (Q.mode === 'auto' && state === 'play' && !bench) autoQ(ms); if (Q.sh > 1 && ++shN % Q.sh === 0) gl.shadowMap.needsUpdate = true; step(dt); if (B?.smash.map) { B.smash.map = false; radMap = bigBase = null; } if (B?.smash.dirty) { B.smash.dirty = false; if (!gl.shadowMap.autoUpdate && Q.sh !== 0) gl.shadowMap.needsUpdate = true; } draw(); if (ms > 400) return;
   fN++; fT += ms; fW = Math.max(fW, ms);
   if (fT > 1000) { const f = Math.round(1000 / (fT / fN)); set('fps', `${f} FPS, 최장 ${Math.round(fW)}ms${Q.mode === 'auto' && Q.lv ? `, 화질 ${Math.round(Q.scale * 100)}%` : ''}`); fN = fT = fW = 0; }
   if (bench && state === 'play') { bench.t += dt; if (bench.t > 0) bench.f.push(ms); if (bench.t > 25) benchEnd(); }

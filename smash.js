@@ -8,7 +8,7 @@ import * as S from './sound.js';
 const KIND = {
   tree: { hp: 45, how: 'fall', by: 1, leaf: 1 }, lamp: { hp: 30, how: 'fall', by: 1 }, forest: { hp: 150, how: 'fall', by: 2, leaf: 1 }, car: { hp: 70, how: 'car', by: 1 },
   barrier: { hp: 260, how: 'cut', by: 0, cut: 1.1 }, slab: { hp: 320, how: 'cut', by: 0, cut: 1.3 }, wall: { hp: 200, how: 'cut', by: 0, cut: 1.2 }, vend: { hp: 70, how: 'cut', by: 2, cut: .8 }, crate: { hp: 140, how: 'cut', by: 0, cut: 1.1 },
-  bus: { hp: 420, how: 'cut', by: 0, cut: 1.7, fx: 1.3 }, rover: { hp: 380, how: 'cut', by: 0, cut: 1.4, fx: 1.2 }, drum: { hp: 20, how: 'cut', by: 1, cut: .6, fx: .7 }, box: { hp: 25, how: 'cut', by: 1, cut: .6 }, stall: { hp: 35, how: 'cut', by: 1, cut: .9 },
+  big: { hp: 2600, how: 'big', by: 0 }, bus: { hp: 420, how: 'cut', by: 0, cut: 1.7, fx: 1.3 }, rover: { hp: 380, how: 'cut', by: 0, cut: 1.4, fx: 1.2 }, drum: { hp: 20, how: 'cut', by: 1, cut: .6, fx: .7 }, box: { hp: 25, how: 'cut', by: 1, cut: .6 }, stall: { hp: 35, how: 'cut', by: 1, cut: .9 },
 };
 const rand = (x, y) => x + Math.random() * (y - x), V = () => new THREE.Vector3(), a = V(), b = V(), d = V(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
 
@@ -17,9 +17,9 @@ export class Smash {
   // 판을 새로 시작할 때 모두 제자리로
   reset() {
     this.run.length = 0; this.n = 0; for (const t of things) {
-      t.hp = KIND[t.kind].hp; if (!t.dead) continue; t.dead = false;
+      t.hp = KIND[t.kind].hp; if (t.big?.up) { for (const q of t.big.mound) { const i = boxes.indexOf(q); if (i >= 0) boxes.splice(i, 1); } t.big.up = false; } if (!t.dead && !t.st) continue; const gone = t.boxes.length && !boxes.includes(t.boxes[0]); t.dead = false; t.st = 0;
       if (t.tree) { t.tree.m.copy(t.m0); if (forest) forest.dirty = true; } else for (const r of t.rub ? [...t.parts, t.rub] : t.parts) if (r.p0) { r.pos.array.set(r.p0, r.i * 3); r.col.array.set(r.c0, r.i * 3); this.push(r); }
-      for (const q of t.boxes) boxes.push(q); if (t.boxes.length) renav(t); this.B.dents.hide(t, false);
+      if (gone) { for (const q of t.boxes) boxes.push(q); renav(t); } this.map = true; this.B.dents.hide(t, false);
     } this.dirty = true;
   }
   push(r, color = true) { r.pos.addUpdateRange(r.i * 3, r.n * 3); r.pos.needsUpdate = true; if (color) { r.col.addUpdateRange(r.i * 3, r.n * 3); r.col.needsUpdate = true; } }
@@ -31,10 +31,36 @@ export class Smash {
     }
   }
   blast(p, r, dmg) { for (const t of things) { if (t.dead) continue; const x = Math.max(t.lo.x - p.x, 0, p.x - t.hi.x), y = Math.max(t.lo.y - p.y, 0, p.y - t.hi.y), z = Math.max(t.lo.z - p.z, 0, p.z - t.hi.z), q = Math.hypot(x, y, z); if (q < r) this.hurt(t, dmg * 2.4 * (1 - q / r * .5), t.c.x - p.x, t.c.z - p.z, 1.5); } }
-  hurt(t, n, x, z, f = 1) { if ((t.hp -= n) <= 0) this.kill(t, x, z, f); }
+  hurt(t, n, x, z, f = 1) {
+    if ((t.hp -= n) <= 0) return t.big ? this.fell(t) : this.kill(t, x, z, f); if (!t.big) return;
+    const st = t.hp < 870 ? 2 : t.hp < 1740 ? 1 : 0; if (st > (t.st || 0)) { t.st = st; this.sink(t, .18 * st, .012 * st, 0); this.dirty = true; S.play('g-boombig', t.c, .7, 1.1); for (let i = 0; i < 6; i++) this.cloud(t, 2.5); }
+  }
+  save(t) { for (const r of [...t.parts, t.rub]) if (!r.p0) { r.p0 = r.pos.array.slice(r.i * 3, (r.i + r.n) * 3); r.c0 = r.col.array.slice(r.i * 3, (r.i + r.n) * 3); } }
+  // 건물 전체를 길 쪽으로 기울이며 땅속으로 내린다
+  sink(t, dy, th, sh) { this.save(t); const q = t.big, s = Math.sin(th * q.side), c = Math.cos(th), ox = sh ? rand(-sh, sh) : 0; this.move(t, p => { const y = p.y - q.y0, z = p.z - q.z; p.x += ox; p.y = Math.max(q.y0 - 3, q.y0 + y * c - z * s - dy); p.z = q.z + z * c + y * s; }); }
+  cloud(t, s, y = 0) { const q = t.big, a = Math.random() * 6.28, x = Math.cos(a), z = Math.sin(a); this.B.fx.add(q.x + x * q.w * .6, q.y0 + 1 + y, q.z + z * q.d * .6, x * 2.6 * s, rand(.4, 2), z * 2.6 * s, rand(2.2, 4), s * .8, s * 2.6, .5, .45, .4, .42, 0, 0, 1.1, -.2); }
+  // 큰 건물 붕괴 시작
+  fell(t) {
+    const q = t.big, B = this.B, R = t.rub; if (t.dead) return; t.dead = true; this.n++; this.save(t); B.dents.hide(t, true); S.play('g-boombig', t.c, 1, .6); const C = [], M = q.mound, T = Math.sqrt((q.H - q.y0) * 2 / 10) + .5;
+    for (let k = 0; k < R.n / 36; k++) { // 무더기에 쌓일 조각과 둘레에 흩어질 조각
+      const m = k % 5 < 3 ? M[k % M.length] : null, z = Math.min(1.35, .75 + q.H / 60), s = (m ? rand(.55, 1.25) : rand(.15, .55)) * z, c = { s: V().set(s, s * rand(.35, .7), s * rand(.6, 1)), q: new THREE.Quaternion(), e: new THREE.Euler(rand(-.35, .35), rand(0, 6), rand(-.35, .35)), ax: V().set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), w: rand(2, 6), sk: [rand(.6, 1), rand(.6, 1), rand(.6, 1)], p: V(), t0: rand(.25, T * .8) };
+      if (m) { const u = rand(-1, 1), v = rand(-1, 1), h = 1 - Math.max(Math.abs(u), Math.abs(v)) ** 2 * .6; c.to = V().set((m.x0 + m.x1) / 2 + u * (m.x1 - m.x0) * .5, q.y0 + Math.random() * h * 2.1 + .2, (m.z0 + m.z1) / 2 + v * (m.z1 - m.z0) * .5); } else c.to = V().set(q.x + rand(-.58, .58) * q.w, q.y0 + c.s.y * .7, q.z + rand(-.6, .6) * q.d + (Math.random() < .5 ? q.side * rand(0, 3.5) : 0)); if (q.y0 && (Math.abs(c.to.x - q.x) > 7.5 || Math.abs(c.to.z - q.z) > 6.5)) c.to.y -= q.y0;
+      c.h = Math.min(q.H * .7, rand(3, 14)); C.push(c);
+    }
+    this.run.push({ t, how: 'big', age: 0, T, C, d: 0, n: 0 });
+  }
+  big(e, dt) {
+    const t = e.t, q = t.big, B = this.B, k = e.age - .3, v = Math.max(0, k), far = B.me ? t.c.distanceTo(B.me.pos) : 99, end = e.age > e.T;
+    if (!e.sunk) { this.sink(t, .36 + 5 * v * v, .024 + Math.min(.13, v * .07), end ? 0 : .1); if (end) { e.sunk = true; for (const r of t.parts) { for (let i = r.i; i < r.i + r.n; i++) r.pos.array.set([q.x, -60, q.z], i * 3); this.push(r, false); } } }
+    if (e.age < e.T + .5 && (e.d -= dt) < 0) { e.d = .07; this.cloud(t, rand(2, 3.6)); this.cloud(t, rand(1.6, 3), rand(0, 5)); if (e.n++ % 8 === 3) S.play('g-boombig', t.c, .8, rand(.55, .8)); if (q.boom && e.n % 7 === 1) B.fx.boom(q.x + rand(-3, 3), q.y0 + rand(1, 9), q.z + rand(-3, 3), 1.5); if (far < 75 && B.me.alive) B.me.shake = Math.max(B.me.shake, .5 * (1 - far / 90)); }
+    if (!q.up && e.age > e.T * .6) { q.up = true; for (const o of t.boxes) { const i = boxes.indexOf(o); if (i >= 0) boxes.splice(i, 1); } for (const o of q.mound) boxes.push(o); renav(t); this.map = true; }
+    const R = t.rub; let on = 0, i = 0; for (const c of e.C) { const o = R.i + i++ * 36; if (c.rest) continue; on++; const a = e.age - c.t0; if (a < 0) continue; const y = c.h - 11 * a * a; c.p.copy(c.to); if (y <= 0) { c.rest = true; c.q.setFromEuler(c.e); } else { c.p.y += y; c.q.setFromEuler(c.e).premultiply(Q2.setFromAxisAngle(c.ax, -c.w * y * .15)); } this.chunk(R, o, c, 0); }
+    this.push(R, false); R.nor.addUpdateRange(R.i * 3, R.n * 3); R.nor.needsUpdate = true; return on > 0 || !e.sunk;
+  }
+  chunk(R, v, c, y0) { const A = R.pos.array, N = R.nor.array, o = v * 3; for (let i = 0; i < 36; i++) { const j = i * 3, x = CUBE.p[j], y = CUBE.p[j + 1], z = CUBE.p[j + 2], m = y > 0 ? 1 : 0; a.set(x * c.s.x * (m && x > 0 ? c.sk[0] : 1), y * c.s.y * (x * z > 0 ? c.sk[1] : 1), z * c.s.z * (m && z < 0 ? c.sk[2] : 1)).applyQuaternion(c.q).add(c.p); A[o + j] = a.x; A[o + j + 1] = Math.max(y0 + .02, a.y); A[o + j + 2] = a.z; a.set(CUBE.n[j], CUBE.n[j + 1], CUBE.n[j + 2]).applyQuaternion(c.q); N[o + j] = a.x; N[o + j + 1] = a.y; N[o + j + 2] = a.z; } }
   // 걷거나 부스터로 달려 부딪힌 것. 보스는 발밑의 모든 것을 짓밟는다
   touch(pos, r, vx, vz, boost, all) {
-    const v = Math.hypot(vx, vz); if (v < 2.5 && !all) return; for (const t of things) { if (t.dead) continue; const k = KIND[t.kind].by; if (!all && (!k || (k === 2 && !(boost && v > 14)))) continue;
+    const v = Math.hypot(vx, vz); if (v < 2.5 && !all) return; for (const t of things) { if (t.dead) continue; const k = KIND[t.kind].by; if (t.big || !all && (!k || (k === 2 && !(boost && v > 14)))) continue;
       const cx = Math.max(t.foot.x0, Math.min(pos.x, t.foot.x1)) - pos.x, cz = Math.max(t.foot.z0, Math.min(pos.z, t.foot.z1)) - pos.z, R = r + (k === 2 ? .5 : 0); if (cx * cx + cz * cz > R * R || pos.y > t.hi.y || pos.y < t.lo.y - 2) continue;
       this.kill(t, vx || cx, vz || cz, all ? 1.3 : .8, 1); }
   }
@@ -57,6 +83,7 @@ export class Smash {
   leaves(t, p, n) { const q = t.leaf || LEAF; for (let i = 0; i < n; i++) this.B.fx.add(p.x + rand(-1.6, 1.6), p.y + rand(-1.2, 1.2), p.z + rand(-1.6, 1.6), rand(-3, 3), rand(0, 3), rand(-3, 3), rand(.8, 1.7), .16, .1, q.r, q.g, q.b, 1, 0, 0, 3); }
   update(dt) {
     const B = this.B; if (!things.length) return; if (B.over === false) { for (const m of B.mechs) if (m.alive) this.touch(m.pos, m.cls.r * .85, m.vel.x, m.vel.z, m.boosting || m.dT > 0); const X = B.boss; if (X?.alive && (this.hitT -= dt) <= 0) { this.hitT = .15; const o = this.bp ||= X.pos.clone(); this.touch(X.pos, 5.5, X.pos.x - o.x, X.pos.z - o.z, 1, 1); o.copy(X.pos); } }
+    for (const t of things) if (t.st && !t.dead && Math.random() < dt * 2.5 * t.st) this.cloud(t, 1.3, rand(0, t.big.H * .5));
     if (!this.run.length) return; this.dirty = true; const g = 22 * (B.fx.gm || 1); this.run = this.run.filter(e => { e.age += dt; return this[e.how](e, dt, g); });
   }
   fall(e, dt, g) {
@@ -68,10 +95,10 @@ export class Smash {
   crush(e, dt) { const t = e.t, k = Math.min(1, e.age / .13), y = 1 - .66 * k, w = 1 + .13 * k; this.move(t, (p, i) => { p.y = t.lo.y + (p.y - t.lo.y) * (y + ((i / 3 | 0) % 7) * .012 * k); p.x = t.c.x + (p.x - t.c.x) * w; p.z = t.c.z + (p.z - t.c.z) * w; }); return k < 1; }
   car(e, dt, g) { const t = e.t; e.v -= g * dt; e.y += e.v * dt; let go = true; if (e.y < 0) { e.y = 0; go = false; } else e.th += e.r * dt; if (go && Math.random() < dt * 20) this.B.fx.fire(t.c.x, t.lo.y + e.y + 1, t.c.z, 0, 1, 0, .5, .8, 1.4, .9, .85, 1, .7, -2); Q.setFromAxisAngle(a.set(e.z, 0, -e.x), go ? e.th : 0); const s = go ? 1 : .72; this.move(t, p => { p.sub(b.copy(t.c)); p.y *= s; p.applyQuaternion(Q); p.add(b); p.y += e.y - (1 - s) * (t.c.y - t.lo.y); }); return go; }
   cut(e, dt, g) {
-    let on = 0, k = 0; const t = e.t, R = t.rub, A = R.pos.array, N = R.nor.array, y0 = t.lo.y; for (const c of e.C) {
+    let on = 0, k = 0; const t = e.t, R = t.rub, y0 = t.lo.y; for (const c of e.C) {
       const o = (R.i + k++ * 36) * 3; if (c.rest) continue; on++; c.v.y -= g * dt; c.p.addScaledVector(c.v, dt); c.q.premultiply(Q2.setFromAxisAngle(c.ax, c.w * dt)); const f = y0 + c.s.y * .9;
       if (c.p.y < f && c.v.y < 0) { c.p.y = f; if (c.v.y < -5 && !c.b) { c.b = 1; c.v.y *= -.25; c.v.x *= .5; c.v.z *= .5; c.w *= .5; } else { c.rest = true; c.q.setFromEuler(new THREE.Euler(c.tilt, c.yaw, c.tilt * .7)); } }
-      for (let i = 0; i < 36; i++) { const j = i * 3, x = CUBE.p[j], y = CUBE.p[j + 1], z = CUBE.p[j + 2], m = y > 0 ? 1 : 0; a.set(x * c.s.x * (m && x > 0 ? c.sk[0] : 1), y * c.s.y * (x * z > 0 ? c.sk[1] : 1), z * c.s.z * (m && z < 0 ? c.sk[2] : 1)).applyQuaternion(c.q).add(c.p); A[o + j] = a.x; A[o + j + 1] = Math.max(y0 + .02, a.y); A[o + j + 2] = a.z; a.set(CUBE.n[j], CUBE.n[j + 1], CUBE.n[j + 2]).applyQuaternion(c.q); N[o + j] = a.x; N[o + j + 1] = a.y; N[o + j + 2] = a.z; }
+      this.chunk(R, o / 3, c, y0);
     } this.push(R, false); R.nor.addUpdateRange(R.i * 3, R.n * 3); R.nor.needsUpdate = true; return on > 0;
   }
   move(t, f) { for (const r of t.parts) { const A = r.pos.array, P = r.p0; for (let i = 0; i < r.n; i++) { const o = i * 3, w = (r.i + i) * 3; d.set(P[o], P[o + 1], P[o + 2]); f(d, i); A[w] = d.x; A[w + 1] = d.y; A[w + 2] = d.z; } this.push(r, false); } }
