@@ -198,3 +198,7 @@ kbd{display:inline-block;font:600 12px/1.5 "Gigap Sans",sans-serif;padding:0 6px
 .got{display:flex;align-items:center;gap:12px;margin:12px 0;padding:10px 14px;background:rgba(255,207,74,.14);border-radius:4px;font-size:18px}.got b{flex:1}.got button{min-height:44px;padding:0 18px;border:0;border-radius:4px;background:var(--go);color:#241a10;font-weight:700;font-size:16px}.got button:disabled{opacity:.65}
 @media(max-height:560px){#skin button{min-height:38px;font-size:14px;padding:0 9px 0 6px}#skin i{width:22px;height:22px}}
 #menu h1{flex:none;white-space:nowrap}@media(min-width:901px){#menu header p{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}@media(max-width:1400px){#menu header p{font-size:15px}}#skin,#bSet{flex:none}
+
+/* 숫자키 소통 대사 */
+#chat{left:20px;bottom:212px;display:grid;justify-items:start;gap:4px;max-width:min(420px,44vw);font-size:16px}#chat p{margin:0;padding:3px 12px;background:var(--pl);border-left:4px solid var(--mt);color:#fff;font-weight:600;line-height:1.35}#chat b{margin-right:8px;color:#86ecc6;font-weight:600}#chat .me{border-color:var(--go)}#chat .me b{color:var(--go)}#chat .g{border-color:transparent;font-size:14px;font-weight:400}#chat kbd{margin:0 5px 0 8px}#chat kbd:first-child{margin-left:0}.touch #chat{display:none}
+@media(max-height:620px){#chat{bottom:168px}}@media(max-height:560px){#chat{bottom:136px;font-size:14px}#chat .g{font-size:13px}}
