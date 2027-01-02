@@ -7,6 +7,7 @@ import { mars, marsPaint } from './mars.js';
 import { tokyo, tokyoPaint, JP } from './tokyo.js';
 import { rangeMap, rangePaint } from './range.js';
 import { city, CityView } from './city.js';
+import { WIDE, EDGE, fold } from './wide.js';
 export let view = null;
 
 export let W = 84, D = 54, MAP = '';       // 맵 절반 크기(m)
@@ -19,11 +20,11 @@ export const nav = { h: new Float32Array(0), ok: new Uint8Array(0) };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const mir = f => { f(1); f(-1); };          // 점대칭으로 양 팀 조건을 같게 한다
 
-export let root; export let forest = null; const LONG = { gangnam: 42, park: 48, mars: 48, tokyo: 48, city: 300 }; // 긴 맵의 절반 너비
+export let root; export let forest = null; const LONG = { ...Object.fromEntries(Object.entries(WIDE).map(([k, w]) => [k, w.h * 2 + EDGE])), city: 300 }; // 긴 맵의 절반 너비(z)
 export function buildWorld(top, tex, aniso, map = 'dock') {
   if (root) { top.remove(root); root.traverse(o => { if (o.geometry) { o.geometry.dispose(); if (o.material.userData.own) o.material.map?.dispose(); o.material.dispose(); } }); }
   root = new THREE.Group(); top.add(root); const scene = root; seed = 7; MAP = map; gN = -1; view = null; const C = map === 'city'; things.length = boxes.length = pads.length = ramps.length = roofs.length = 0;
-  W = C ? 300 : LONG[map] ? 190 : 84; D = LONG[map] || 54; forest = null; const P = map === 'park', M = map === 'mars', trees = [], tufts = []; NX = W; NZ = D; NC = NX * NZ;
+  W = C ? 300 : LONG[map] ? 190 : map === 'dock' ? 126 : 84; D = LONG[map] || (map === 'dock' ? 72 : 54); forest = null; const P = map === 'park', M = map === 'mars', trees = [], tufts = []; NX = W; NZ = D; NC = NX * NZ;
   const B = { wall: new Builder(1 / 9), cont: new Builder(1 / 3), side: new Builder(1 / 5), prop: new Builder(.25), glow: new Builder(.25), fac: new Builder(1 / 12.8), out: new Builder(1 / 12.8), glass: new Builder(1 / 12.8), glassO: new Builder(1 / 12.8), sign: new Builder(1), leaf: new Builder(.2), turf: new Builder(.2), water: new Builder(.1) };
   const solid = (x, z, w, d, h, y0 = 0, floor = 0) => boxes.push({ floor, x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2 });
   // 이 안에서 그린 꼭짓점과 충돌 상자를 한 물건으로 묶어 둔다
@@ -73,7 +74,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     for (const a of [-3.9, 3.4]) for (const e of [-1.2, 1.2]) q.cyl(.52, .52, .34, DK, { x: x + a, y: .52, z: z + e, n: 14 }); q.box(2.2, .3, 1.6, STL, { x: x - 2, y: 3.4, z, c: .05 });
   });
 
-  if (map === 'gangnam') gangnam({ brk, B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D }); else if (map === 'tokyo') tokyo({ brk, B, solid, tower, barrier, car, bus, boxes, ramps, pads, roofs, rnd, W, D }); else if (P) park({ brk, B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts }); else if (M) mars(Object.assign(cliff, { brk, B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D })); else {
+  if (map === 'gangnam') gangnam({ brk, B, solid, tower, barrier, car, bus, container, boxes, ramps, pads, roofs, rnd, W, D, things }); else if (map === 'tokyo') tokyo({ brk, B, solid, tower, barrier, car, bus, boxes, ramps, pads, roofs, rnd, W, D, things }); else if (P) park({ brk, B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts, things }); else if (M) mars(Object.assign(cliff, { brk, B, solid, tower, barrier, boxes, ramps, pads, roofs, rnd, W, D, things })); else {
   if (C) city({ B, solid, tower, barrier, bus, pads, things, boxes, trees, rnd, W, D }); else if (map === 'range') rangeMap({ B, solid, block, container, barrier, STL, HAZ, LAMP, DK }); else {
   // 가운데 단과 경사로
   solid(0, 0, 24, 16, 4, 0, 1); block(B.wall, 0, 0, 24, 16, 4, col('#c9c0b2'));
@@ -90,20 +91,24 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
 
   mir(s => {
     // 창고
-    let x = -36 * s, z = -30 * s; solid(x, z, 28, 18, 10); block(B.side, x, z, 28, 18, 10, col('#9aa7a8'), 0, col('#6d7476'));
+    let x, z; for (const [hx, hz] of [[-36, -30], [-101, -34]]) { x = hx * s; z = hz * s; solid(x, z, 28, 18, 10); block(B.side, x, z, 28, 18, 10, col('#9aa7a8'), 0, col('#6d7476'));
     for (let i = 0; i < 4; i++) B.prop.box(6.4, 1.9, 18.6, col('#59646a'), { x: x - 10.5 + i * 7, y: 10.7, z, c: .05, tx: .25, sx: 1.8 });
     for (const e of [-1, 1]) for (let i = 0; i < 3; i++) {
       B.prop.box(5.2, 5.6, .3, col(i === 1 ? '#7d5a3a' : '#5a666c'), { x: x - 8.5 + i * 8.5, y: 2.8, z: z + e * 9.05, c: .05 });
       for (let j = 1; j < 6; j++) B.prop.box(5.2, .08, .4, DK, { x: x - 8.5 + i * 8.5, y: j * .93, z: z + e * 9.07, c: 0 });
       B.glow.box(1, .16, .3, LAMP, { x: x - 8.5 + i * 8.5, y: 6.4, z: z + e * 9.3, c: 0 }); B.prop.box(1.3, .18, .8, DK, { x: x - 8.5 + i * 8.5, y: 6.58, z: z + e * 9.3, c: 0 });
-    }
+    } }
     // 관리동
-    x = -38 * s; z = 30 * s; solid(x, z, 16, 16, 16); tower(B.fac, x, z, 16, 16, 16, col('#cfc4a8'), 1);
-    B.prop.box(16.5, .5, 16.5, STL, { x, y: 3.35, z, c: .06 }); B.glow.box(.35, .35, .35, col('#ff3a2a', 8), { x: x + 5, y: 22, z: z + 5, c: 0 }); B.prop.cyl(.05, .09, 5.4, STL, { x: x + 5, y: 19.2, z: z + 5, up: 1, n: 5 });
+    for (const [hx, hz] of [[-38, 30], [-84, 30]]) { x = hx * s; z = hz * s; solid(x, z, 16, 16, 16); tower(B.fac, x, z, 16, 16, 16, col('#cfc4a8'), 1);
+    B.prop.box(16.5, .5, 16.5, STL, { x, y: 3.35, z, c: .06 }); B.glow.box(.35, .35, .35, col('#ff3a2a', 8), { x: x + 5, y: 22, z: z + 5, c: 0 }); B.prop.cyl(.05, .09, 5.4, STL, { x: x + 5, y: 19.2, z: z + 5, up: 1, n: 5 }); }
     // 컨테이너와 엄폐물
     container(-20 * s, -14 * s, 0, 2); container(-15 * s, 22 * s, 1, 2); container(-58 * s, -10 * s, 1, 2); container(-55 * s, 14 * s, 0, 1);
     container(-20 * s, 40 * s, 0, 2); container(-58 * s, -44 * s, 0, 3); container(-62 * s, 36 * s, 1, 2); container(-12 * s, -46 * s, 0, 1);
     barrier(-29 * s, -4 * s, 1); barrier(-31 * s, 11 * s, 0); barrier(-45 * s, 2 * s, 1); barrier(-46 * s, -13 * s, 0); barrier(-3 * s, 15 * s, 0); barrier(-28 * s, 48 * s, 1); bus(-4 * s, -25 * s);
+    // 바깥 부두: 줄지어 쌓은 컨테이너가 꺾인 골목을 만든다. [x, z, 세로, 층]
+    for (const [a, b, r, n] of [[-76, -18, 0, 3], [-76, -23, 0, 2], [-88, -12, 1, 2], [-112, -14, 0, 2], [-116, 2, 1, 3], [-98, 10, 0, 2], [-104, 20, 1, 3], [-66, 58, 0, 2], [-78, 60, 1, 3], [-48, 62, 0, 3], [-20, 58, 1, 2], [-4, 62, 0, 2], [-34, -60, 0, 3], [-50, -60, 0, 2], [-76, -58, 1, 3], [-90, -62, 0, 2], [-14, -62, 1, 3], [-112, -58, 1, 2]]) container(a * s, b * s, r, n);
+    for (const [a, b, r] of [[-94, -4, 1], [-82, 6, 0], [-110, 32, 1], [-108, 54, 0], [-94, 50, 1], [-62, -36, 1], [-64, -56, 0], [-30, 64, 1], [-100, -56, 1], [6, 56, 0], [-72, 46, 0]]) barrier(a * s, b * s, r); bus(-92 * s, 60 * s); bus(-60 * s, -64 * s);
+    for (const [tx, tz] of [[-118, 62], [-106, 64]]) { x = tx * s; z = tz * s; solid(x, z, 8, 8, 9); B.cont.cyl(4.6, 4.6, 9, col('#c4c0b4'), { x, y: 4.5, z, up: 1, n: 24, cap: col('#8c8a82') }); B.prop.cyl(4.75, 4.75, .5, HAZ[0], { x, y: 6.6, z, up: 1, n: 24 }).cyl(4.8, 4.8, .3, STL, { x, y: 9, z, up: 1, n: 24 }); }
     // 출격장
     solid(-65 * s, 0, 2, 16, 6); block(B.wall, -65 * s, 0, 2, 16, 6, col('#b0a89c'));
     for (let i = 0; i < 16; i++) B.prop.box(2.2, .5, 1, HAZ[i % 2], { x: -65 * s, y: 5.8, z: -7.5 + i, c: 0 });
@@ -113,14 +118,15 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     for (const lx of [-6, 6]) { x = lx * s; z = 35 * s; solid(x, z, 2, 2, 24); B.prop.box(1.6, 24, 1.6, col('#7d6a4c'), { x, y: 12, z, c: .1 }).box(2.6, 1.2, 4, DK, { x, y: .6, z, c: .1 }); }
     B.prop.box(12, 1, 1, col('#7d6a4c'), { x: 0, y: 9, z: 35 * s, c: .1 }).box(15, .5, .5, col('#66563f'), { x: 0, y: 14.5, z: 35 * s, c: 0, rz: .9 });
     // 가로등
-    for (const [a, b] of [[-26, 6], [-50, -26], [-50, 24], [-10, -30], [-70, 24]]) {
+    for (const [a, b] of [[-26, 6], [-50, -26], [-50, 24], [-10, -30], [-70, 24], [-96, 2], [-120, -20], [-98, 42], [-40, 56], [-66, -50], [-100, -48]]) {
       x = a * s; z = b * s; brk('lamp', () => { B.prop.cyl(.09, .16, 8, STL, { x, y: 4, z, up: 1, n: 6 }).box(2.4, .14, .2, STL, { x: x + s, y: 8, z, c: 0 }); B.glow.box(1, .1, .34, LAMP, { x: x + 1.7 * s, y: 7.9, z, c: 0 }); })();
     }
     // 수리 지점
-    pads.push({ x: -36 * s, z: 47 * s, r: 5 });
-    B.prop.cyl(5, 5.2, .16, col('#4b5257'), { x: -36 * s, y: .08, z: 47 * s, up: 1, n: 20 });
-    for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; B.prop.box(.5, 3, .5, STL, { x: -36 * s + Math.cos(a) * 5.4, y: 1.5, z: 47 * s + Math.sin(a) * 5.4, c: .06 }); B.glow.box(.2, 1.6, .2, col('#7dffc0', 3), { x: -36 * s + Math.cos(a) * 5.1, y: 1.8, z: 47 * s + Math.sin(a) * 5.1, c: 0 }); }
-    car(-47 * s, 45 * s, .4, col('#c9c4ba')); car(-24 * s, 30 * s, 1.9, col('#a03a2e')); car(-66 * s, 22 * s, 0, col('#c79a3a')); car(-62 * s, -28 * s, 2.7, col('#6b6f72'));
+    for (const [px, pz] of [[-36, 47], [-62, -28], [-98, -14]]) {
+    pads.push({ x: px * s, z: pz * s, r: 5 });
+    B.prop.cyl(5, 5.2, .16, col('#4b5257'), { x: px * s, y: .08, z: pz * s, up: 1, n: 20 });
+    for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; B.prop.box(.5, 3, .5, STL, { x: px * s + Math.cos(a) * 5.4, y: 1.5, z: pz * s + Math.sin(a) * 5.4, c: .06 }); B.glow.box(.2, 1.6, .2, col('#7dffc0', 3), { x: px * s + Math.cos(a) * 5.1, y: 1.8, z: pz * s + Math.sin(a) * 5.1, c: 0 }); } }
+    car(-47 * s, 45 * s, .4, col('#c9c4ba')); car(-24 * s, 30 * s, 1.9, col('#a03a2e')); car(-66 * s, 22 * s, 0, col('#c79a3a')); car(-70 * s, -32 * s, 2.7, col('#6b6f72')); car(-106 * s, 44 * s, .6, col('#c9c4ba')); car(-86 * s, 16 * s, 1.4, col('#4a6a7a')); car(-104 * s, -50 * s, 2.1, col('#a03a2e'));
     // 자잘한 상자와 드럼통
     for (const [a, b] of [[-26, -20.2], [-46, 21], [-53, -35], [-8, 25], [-68, 9], [-19, 28]]) for (let i = 0; i < 4; i++) {
       const ox = a * s + (rnd() - .5) * 3, oz = b * s + (rnd() - .5) * 3; brk(i % 2 ? 'drum' : 'box', () => i % 2 ? B.prop.cyl(.3, .3, .9, col(['#a5462f', '#4a6a7a', '#c0912f'][i % 3]), { x: ox, y: .45, z: oz, up: 1, n: 10 }) : B.prop.box(1, .9, 1, col('#8a6b48'), { x: ox, y: .45, z: oz, ry: rnd() * 3, c: .05 }))();
@@ -136,11 +142,11 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
   if (!C) {
   const far = B.far, FC = ['#b5a98a', '#a39c86', '#8f8873', '#c0b596', '#99917f'];
   // 외벽 바로 뒤 거리 건물, 그 뒤로 도심
-  for (const s of [-1, 1]) { for (let x = -84; x < 92; x += 0) { const w = 14 + rnd() * 12, h = 12.8 + Math.floor(rnd() * 5) * 3.2; tower(B.out, x + w / 2, s * (68 + rnd() * 5), w, 16, h, col(FC[Math.floor(rnd() * 5)]), 1); x += w + (rnd() < .3 ? 7 : .6); } for (let z = -56; z < 60; z += 0) { const d = 14 + rnd() * 12, h = 12.8 + Math.floor(rnd() * 6) * 3.2; tower(B.out, s * (98 + rnd() * 5), z + d / 2, 16, d, h, col(FC[Math.floor(rnd() * 5)]), 1); z += d + (rnd() < .3 ? 7 : .6); } }
-  for (let i = 0; i < 95; i++) { const a = rnd() * 6.283, r = 135 + rnd() * 170, h = 22 + rnd() * rnd() * 85, w = 14 + rnd() * 20; tower(B.out, Math.cos(a) * r * 1.2, Math.sin(a) * r, w, w * (.7 + rnd() * .5), Math.round(h / 3.2) * 3.2, col(FC[Math.floor(rnd() * 5)], .9), 0); }
+  for (const s of [-1, 1]) { for (let x = -W; x < W + 8; x += 0) { const w = 14 + rnd() * 12, h = 12.8 + Math.floor(rnd() * 5) * 3.2; tower(B.out, x + w / 2, s * (D + 14 + rnd() * 5), w, 16, h, col(FC[Math.floor(rnd() * 5)]), 1); x += w + (rnd() < .3 ? 7 : .6); } for (let z = -D - 2; z < D + 6; z += 0) { const d = 14 + rnd() * 12, h = 12.8 + Math.floor(rnd() * 6) * 3.2; tower(B.out, s * (W + 14 + rnd() * 5), z + d / 2, 16, d, h, col(FC[Math.floor(rnd() * 5)]), 1); z += d + (rnd() < .3 ? 7 : .6); } }
+  for (let i = 0; i < 95; i++) { const a = rnd() * 6.283, r = 135 + rnd() * 170, h = 22 + rnd() * rnd() * 85, w = 14 + rnd() * 20; tower(B.out, Math.cos(a) * r * 1.2 * W / 84, Math.sin(a) * r * (D + 18) / 72, w, w * (.7 + rnd() * .5), Math.round(h / 3.2) * 3.2, col(FC[Math.floor(rnd() * 5)], .9), 0); }
   // 부두 뒤로 지나가는 고가도로
-  for (const s of [-1, 1]) { far.box(420, 1.6, 11, col('#8b8471'), { y: 17, z: s * 92, c: 0 }).box(420, 1.1, .4, col('#a39b85'), { y: 18.3, z: s * 86.7, c: 0 }); }
-  for (const [x, z, r] of [[-120, -95, .3], [70, -130, -.2], [140, 60, 1.3], [-60, 130, .1]]) { const q = new Builder(.05), c = col('#7c7059'); for (const a of [-9, 9]) for (const b of [-7, 7]) q.box(2, 42, 2, c, { x: a, y: 21, z: b, c: 0 }); q.box(22, 3, 18, c, { y: 42, c: 0 }).box(5, 3, 84, c, { y: 45, z: -14, c: 0 }).box(1.2, 48, 1.2, c, { y: 58, z: -8, rx: .9, c: 0 }).box(2, 24, 2, c, { y: 56, z: 4, c: 0 }); merge(far, q, new THREE.Matrix4().makeRotationY(r).setPosition(x, 0, z)); }
+  for (const s of [-1, 1]) { far.box(420, 1.6, 11, col('#8b8471'), { y: 17, z: s * (D + 38), c: 0 }).box(420, 1.1, .4, col('#a39b85'), { y: 18.3, z: s * (D + 32.7), c: 0 }); }
+  for (const [x, z, r] of [[-120, -95, .3], [70, -130, -.2], [140, 60, 1.3], [-60, 130, .1]]) { const q = new Builder(.05), c = col('#7c7059'); for (const a of [-9, 9]) for (const b of [-7, 7]) q.box(2, 42, 2, c, { x: a, y: 21, z: b, c: 0 }); q.box(22, 3, 18, c, { y: 42, c: 0 }).box(5, 3, 84, c, { y: 45, z: -14, c: 0 }).box(1.2, 48, 1.2, c, { y: 58, z: -8, rx: .9, c: 0 }).box(2, 24, 2, c, { y: 56, z: 4, c: 0 }); merge(far, q, new THREE.Matrix4().makeRotationY(r).setPosition(x * W / 84, 0, z * (D + 18) / 72)); }
   }
   }
   // 외벽
@@ -148,7 +154,7 @@ export function buildWorld(top, tex, aniso, map = 'dock') {
     solid(0, s * (D + 1.5), W * 2 + 8, 3, 30); solid(s * (W + 1.5), 0, 3, D * 2 + 8, 30); if (P || M || C) continue;
     block(B.wall, 0, s * (D + 1.5), W * 2 + 6, 3, 7, col('#a89f92')); block(B.wall, s * (W + 1.5), 0, 3, D * 2 + 6, 7, col('#a89f92'));
     for (let i = -Math.floor(W / 9); i <= W / 9; i++) B.prop.box(.9, 7.8, .5, col('#8f877b'), { x: i * 9, y: 3.9, z: s * (D - .1), c: .08 });
-    for (let i = -4; i <= 4; i++) B.prop.box(.5, 7.8, .9, col('#8f877b'), { x: s * (W - .1), y: 3.9, z: i * 9.5, c: .08 });
+    for (let i = -Math.floor(D / 9.5 - .5); i <= D / 9.5 - .5; i++) B.prop.box(.5, 7.8, .9, col('#8f877b'), { x: s * (W - .1), y: 3.9, z: i * 9.5, c: .08 });
   }
   // 멀리 보이는 도시와 크레인
 
@@ -198,9 +204,9 @@ const BIG = {
   park: [[8, -38, 12, 7, 5.4, 0, 5, 55], [62, 34, 14, 8, 5.4, 0, 5, 55], [-52, -36, 13, 8, 5.4, 0, 5, 55], [12, 33, 11.4, 10.4, 7, .5, 2.4, 55], [96, -30, 12.4, 10.4, 7, .5, 2.4, 55]],
   mars: [[152, 30, 7, 7, 41.6, 1.6, 3.4, 80, 1], [0, 32, 21.2, 21.2, 8.3, 0, 2, 75], [-34, 30, 25.2, 25.2, 9.6, 0, 2, 80], [30, -31, 25.2, 25.2, 9.6, 0, 2, 80], [104, 32, 23.2, 23.2, 9, 0, 2, 75]],
 };
-function bigOnes(map, B) { for (const q of BIG[map] || []) bigOne(map, B, q); }
-function bigOne(map, B, [x, z, w, d, H, y0, out, N, all]) {
-  const side = -Math.sign(z), owned = new Set(things.flatMap(t => t.boxes)), own = new Map(), parts = [], tall = H > 12;
+function bigOnes(map, B) { const w = WIDE[map]; for (const q of BIG[map] || []) { bigOne(map, B, q); if (w && !(map === 'mars' && q[0] === 152)) { const c = [...q]; c[1] -= Math.sign(q[1]) * 2 * w.h; c[9] = -Math.sign(q[1]); bigOne(map, B, c); } } }
+function bigOne(map, B, [x, z, w, d, H, y0, out, N, all, sd]) {
+  const side = sd || -Math.sign(z), owned = new Set(things.flatMap(t => t.boxes)), own = new Map(), parts = [], tall = H > 12;
   const mine = boxes.filter(b => !owned.has(b) && b.x0 > x - w / 2 - .3 && b.x1 < x + w / 2 + .3 && b.z0 > z - d / 2 - .3 && b.z1 < z + d / 2 + .3 && b.y1 > y0 + 1); if (!mine.length) return console.warn('big', map, x, z);
   if (y0 < 1) { const L = tall ? w : Math.min(w, 9), n = Math.floor(L / 1.2), a = L / n; for (let k = 0; k < n; k++) { const o = { x: x - L / 2 + a * (k + .5), z: z + side * (d / 2 + (all ? .5 : 1.5)), c: 0 }; B.prop.box(a, .5, .12, k % 2 ? col('#22211f') : col('#e0aa2c'), { ...o, y: 1.15 }); if (k % 3 === 1) B.prop.box(.12, 1.1, .5, col('#5c6166'), { ...o, y: .56 }); } } // 곧 무너질 건물이라는 노랑·검정 가림막
   const e = map === 'park' && y0 === 0 ? .75 : .45, mx = all ? out : e, x0 = x - w / 2 - mx, x1 = x + w / 2 + mx, z0 = z - d / 2 - (all || side < 0 ? out : e), z1 = z + d / 2 + (all || side > 0 ? out : e);
@@ -219,9 +225,9 @@ function extras(map, B, brk) {
   const crates = (x, z) => { for (const [a, y, b] of [[-.62, .5, 0], [.62, .5, .1], [0, 1.5, 0]]) brk('box', () => { const o = { x: x + a, y, z: z + b, ry: r() * .5, c: .04 }; B.prop.box(1.1, 1, 1.1, tint(WOOD, .8 + r() * .5), o).box(1.16, .12, 1.16, tint(WOOD, .55), { ...o, y: y - .3, c: 0 }).box(1.16, .12, 1.16, tint(WOOD, .55), { ...o, y: y + .3, c: 0 }); })(); };
   const drums = (x, z) => { for (let i = 0; i < 3; i++) brk('drum', () => { const a = i * 2.1, c = col(['#b5462f', '#c0912f', '#4a6a7a'][Math.floor(r() * 3)]), o = { x: x + Math.cos(a) * .55, z: z + Math.sin(a) * .55, up: 1, n: 12 }; B.prop.cyl(.42, .42, 1.25, c, { ...o, y: .63 }).cyl(.45, .45, .08, tint(c, .6), { ...o, y: .42 }).cyl(.45, .45, .08, tint(c, .6), { ...o, y: .84 }); })(); };
   const stall = brk('stall', (x, z) => { const c = col(map === 'tokyo' ? '#a8322a' : '#d9692a'); for (const a of [-1.5, 1.5]) for (const b of [-.9, .9]) B.prop.box(.08, 2.3, .08, STL, { x: x + a, y: 1.15, z: z + b, c: 0 }); B.prop.box(2.8, .95, 1.5, col('#c9c4ba'), { x, y: .5, z, c: .03 }).box(2.9, .1, 1.6, STL, { x, y: 1.02, z, c: 0 }); for (let i = 0; i < 6; i++) B.prop.box(.6, .1, 2.3, i % 2 ? c : col('#e8e2d4'), { x: x - 1.5 + i * .6, y: 2.4, z, c: 0 }).box(.6, .35, .05, i % 2 ? c : col('#e8e2d4'), { x: x - 1.5 + i * .6, y: 2.2, z: z + 1.14, c: 0 }).box(.6, .35, .05, i % 2 ? c : col('#e8e2d4'), { x: x - 1.5 + i * .6, y: 2.2, z: z - 1.14, c: 0 }); });
-  const N = { dock: { tree: 20, crates: 8, drums: 6 }, gangnam: { tree: 22, stall: 9, crates: 5, drums: 4 }, tokyo: { tree: 20, stall: 9, crates: 6 }, mars: { drums: 14, crates: 12 }, park: { stall: 6, crates: 8 }, range: { tree: 10, crates: 4, drums: 4 } }[map] || {}, F = { tree, crates, drums, stall }, got = [], long = !!LONG[map];
-  for (const k in N) for (let n = 0, i = 0; n < N[k] && i < 900; i++) {
-    const x = (r() - .5) * 2 * (W - 6), z = (r() - .5) * 2 * (D - 5), m = k === 'tree' ? 3 : 2.2; if (long ? Math.abs(z) < (k === 'tree' ? 13 : 11.5) : Math.abs(x) > W - 17) continue;
+  const N = { dock: { tree: 20, crates: 8, drums: 6 }, gangnam: { tree: 22, stall: 9, crates: 5, drums: 4 }, tokyo: { tree: 20, stall: 9, crates: 6 }, mars: { drums: 14, crates: 12 }, park: { stall: 6, crates: 8 }, range: { tree: 10, crates: 4, drums: 4 } }[map] || {}, K2 = map === 'range' ? 1 : 2, F = { tree, crates, drums, stall }, got = [], long = !!LONG[map];
+  for (const k in N) for (let n = 0, i = 0; n < N[k] * K2 && i < 1800; i++) {
+    const x = (r() - .5) * 2 * (W - 6), z = (r() - .5) * 2 * (D - 5), m = k === 'tree' ? 3 : 2.2; if (long ? Math.abs(fold(z, WIDE[map].h)) < (k === 'tree' ? 13 : 11.5) || WIDE[map].c.some(c => Math.abs(x - c) < 9) : map === 'dock' ? Math.abs(x) > W - 22 && Math.abs(z) > D - 44 : Math.abs(x) > W - 17) continue;
     if (pads.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 3) || got.some(p => Math.hypot(p[0] - x, p[1] - z) < 6.5) || boxes.some(b => b.y0 < 9 && x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m)) continue; got.push([x, z]); F[k](x, z); n++;
   }
 }
@@ -235,18 +241,19 @@ function merge(dst, src, m) {
 // 바닥 도색, 얼룩, 벽 밑 그늘을 그림 한 장으로 굽는다
 function groundPaint(aniso, map) {
   const S = LONG[map] ? 10.7 : 12, c = document.createElement('canvas'); c.width = W * 2 * S; c.height = D * 2 * S; const x = c.getContext('2d'); x.scale(S, S); x.translate(W, D);
-  if (map === 'park') parkPaint(x, W, D, rnd); else if (map === 'mars') marsPaint(x, W, D, rnd); else {
+  const band = f => { const h = WIDE[map].h; for (const k of [0, -1, 1]) { x.save(); x.beginPath(); x.rect(-W, k * 2 * h - h, W * 2, h * 2); x.clip(); x.translate(0, k * 2 * h); f(x, W, h, rnd, k); x.restore(); } };
+  if (map === 'park') band(parkPaint); else if (map === 'mars') band(marsPaint); else {
   for (let i = 0; i < 90; i++) { const a = (rnd() - .5) * 2 * W, b = (rnd() - .5) * 2 * D, r = 2 + rnd() * 8, g = x.createRadialGradient(a, b, 0, a, b, r), k = rnd() < .6 ? '20,16,14' : '190,170,145'; g.addColorStop(0, `rgba(${k},${.1 + rnd() * .22})`); g.addColorStop(1, `rgba(${k},0)`); x.fillStyle = g; x.fillRect(a - r, b - r, r * 2, r * 2); }
   x.strokeStyle = 'rgba(24,20,18,.2)'; x.lineWidth = .5; for (let i = 0; i < 22; i++) { const a = (rnd() - .5) * 2 * W, b = (rnd() - .5) * 2 * D, e = rnd() * 6.28, q = rnd() * 6.28; for (const o of [0, 1.6]) { x.beginPath(); x.arc(a, b, 9 + o + rnd(), e, e + .8 + q * .15); x.stroke(); } }
   // 갈라진 아스팔트와 덧댄 자국
   for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(28,26,22,${.1 + rnd() * .16})`; x.fillRect((rnd() - .5) * 2 * W, (rnd() - .5) * 2 * D, 2 + rnd() * 7, 1.5 + rnd() * 4); }
-  x.strokeStyle = 'rgba(18,16,13,.6)'; for (let i = 0; i < 120; i++) { let a = (rnd() - .5) * 2 * W, b = (rnd() - .5) * 2 * D, e = rnd() * 6.28; x.lineWidth = .06 + rnd() * .1; x.beginPath(); x.moveTo(a, b); for (let j = 0; j < 9; j++) { e += (rnd() - .5) * 1.5; a += Math.cos(e) * .9; b += Math.sin(e) * .9; x.lineTo(a, b); } x.stroke(); }
-  if (map === 'gangnam') gangnamPaint(x, W, D, rnd); else if (map === 'tokyo') tokyoPaint(x, W, D, rnd); else if (map === 'range') rangePaint(x); else {
+  x.strokeStyle = 'rgba(18,16,13,.6)'; for (let i = 0; i < (map === 'range' ? 120 : 240); i++) { let a = (rnd() - .5) * 2 * W, b = (rnd() - .5) * 2 * D, e = rnd() * 6.28; x.lineWidth = .06 + rnd() * .1; x.beginPath(); x.moveTo(a, b); for (let j = 0; j < 9; j++) { e += (rnd() - .5) * 1.5; a += Math.cos(e) * .9; b += Math.sin(e) * .9; x.lineTo(a, b); } x.stroke(); }
+  if (map === 'gangnam') band(gangnamPaint); else if (map === 'tokyo') band(tokyoPaint); else if (map === 'range') rangePaint(x); else {
   x.fillStyle = 'rgba(232,226,206,.6)'; for (const s of [-1, 1]) for (let i = 0; i < 9; i++) x.fillRect(s * 46 - 2.2, s * 19 - 6.6 + i * 1.6, 4.4, .8); // 횡단보도
   x.setLineDash([3, 3]); x.strokeStyle = 'rgba(232,226,206,.6)'; x.lineWidth = .26; for (const s of [-1, 1]) for (const o of [14.5, 23.5]) { x.beginPath(); x.moveTo(-62, s * o); x.lineTo(62, s * o); x.stroke(); } x.setLineDash([]);
   x.strokeStyle = 'rgba(222,168,52,.85)'; x.lineWidth = .26;
-  for (const s of [-1, 1]) { x.strokeRect(-62, s > 0 ? 17.5 : -18.5, 0, 1); x.beginPath(); for (const o of [-.28, .28]) { x.moveTo(-62, s * 19 + o); x.lineTo(62, s * 19 + o); } x.stroke(); x.setLineDash([2.4, 2]); x.beginPath(); x.moveTo(s * 50, -52); x.lineTo(s * 50, 52); x.stroke(); x.setLineDash([]); }
-  x.strokeStyle = 'rgba(235,230,220,.5)'; x.lineWidth = .24; for (const s of [-1, 1]) for (let i = 0; i < 7; i++) x.strokeRect(s * 74 - 4, -21 + i * 6, 8, 6);
+  for (const s of [-1, 1]) { x.strokeRect(-62, s > 0 ? 17.5 : -18.5, 0, 1); x.beginPath(); for (const o of [-.28, .28]) { x.moveTo(-62, s * 19 + o); x.lineTo(62, s * 19 + o); } x.stroke(); x.setLineDash([2.4, 2]); x.beginPath(); x.moveTo(s * 50, -52); x.lineTo(s * 50, 52); for (const [a, b, c, d] of [[-120, 54, 120, 54], [s * 94, -68, s * 94, 68]]) { x.moveTo(a, b * s); x.lineTo(c, d * s); } x.stroke(); x.setLineDash([]); }
+  x.strokeStyle = 'rgba(235,230,220,.5)'; x.lineWidth = .24; for (const s of [-1, 1]) for (let i = 0; i < 7; i++) x.strokeRect(s * 112 - 4, -s * 46 - 21 + i * 6, 8, 6);
   x.fillStyle = 'rgba(240,235,225,.55)'; x.font = '900 13px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   for (const s of [-1, 1]) { x.save(); x.translate(s * 37, s * 8); x.rotate(s > 0 ? -Math.PI / 2 : Math.PI / 2); x.fillText('7', 0, 0); x.restore(); }
   for (const s of [-1, 1]) { x.fillStyle = 'rgba(230,185,70,.6)'; for (let i = 0; i < 12; i++) { x.beginPath(); const b = -8 + i * 1.4; x.moveTo(s * 26, b); x.lineTo(s * 27.4, b); x.lineTo(s * 28.4, b + .7); x.lineTo(s * 27, b + .7); x.fill(); } }
@@ -290,9 +297,9 @@ export function buildSky(renderer, scene, cool = 0, red = 0, dusk = 0) {
 /* 넓은 맵: 상자를 20m 칸에 나눠 담아 가까운 것만 살핀다. 상자가 늘거나 줄면 다시 담는다 */
 const GC = 20, GX = 34, NONE = []; let gN = -1, gL = null, gMap = '', gStamp = 0; const gAt = v => Math.max(0, Math.min(GX - 1, Math.floor((v + GX * GC / 2) / GC)));
 function cells() { if (gN === boxes.length && gMap === MAP) return gL; gN = boxes.length; gMap = MAP; gL = Array.from({ length: GX * GX }, () => []); for (const b of boxes) for (let z = gAt(b.z0 - 5); z <= gAt(b.z1 + 5); z++) for (let x = gAt(b.x0 - 5); x <= gAt(b.x1 + 5); x++) gL[x + z * GX].push(b); return gL; }
-const around = (x, z) => MAP === 'city' ? cells()[gAt(x) + gAt(z) * GX] : boxes;
+const around = (x, z) => MAP !== 'range' ? cells()[gAt(x) + gAt(z) * GX] : boxes;
 const RL = []; function along(o, d, max) { // 광선이 지나는 칸의 상자
-  if (MAP !== 'city') return boxes; const C = cells(), X = o.x + d.x * max, Z = o.z + d.z * max, n = Math.ceil(Math.hypot(X - o.x, Z - o.z) / 9) || 1; RL.length = 0; gStamp++; let last = -1; for (let i = 0; i <= n; i++) { const c = gAt(o.x + (X - o.x) * i / n) + gAt(o.z + (Z - o.z) * i / n) * GX; if (c === last) continue; last = c; for (const b of C[c]) if (b.gs !== gStamp) { b.gs = gStamp; RL.push(b); } } return RL;
+  if (MAP === 'range') return boxes; const C = cells(), X = o.x + d.x * max, Z = o.z + d.z * max, n = Math.ceil(Math.hypot(X - o.x, Z - o.z) / 9) || 1; RL.length = 0; gStamp++; let last = -1; for (let i = 0; i <= n; i++) { const c = gAt(o.x + (X - o.x) * i / n) + gAt(o.z + (Z - o.z) * i / n) * GX; if (c === last) continue; last = c; for (const b of C[c]) if (b.gs !== gStamp) { b.gs = gStamp; RL.push(b); } } return RL;
 }
 
 export function groundAt(x, z, y, e = .25) { let h = 0; for (const b of around(x, z)) if (b.y1 > h && b.y1 <= y + .95 && x > b.x0 - e && x < b.x1 + e && z > b.z0 - e && z < b.z1 + e) h = b.y1; return h; }
@@ -340,7 +347,7 @@ function bakeNav() {
   for (let i = 0; i < NC; i++) navCell(i);
 }
 // 부서진 물건 둘레만 길을 다시 잰다
-export function renav(t) { const a = cellOf(t.lo.x - 3, t.lo.z - 3), b = cellOf(t.hi.x + 3, t.hi.z + 3), x0 = a % NX, x1 = b % NX; for (let z = Math.floor(a / NX); z <= Math.floor(b / NX); z++) for (let x = x0; x <= x1; x++) { const i = x + z * NX; for (let L = 0; L < LAY; L++) { nav.h[i + L * NC] = 1e9; nav.ok[i + L * NC] = 0; } navCell(i); } }
+export function renav(t) { gN = -1; const a = cellOf(t.lo.x - 3, t.lo.z - 3), b = cellOf(t.hi.x + 3, t.hi.z + 3), x0 = a % NX, x1 = b % NX; for (let z = Math.floor(a / NX); z <= Math.floor(b / NX); z++) for (let x = x0; x <= x1; x++) { const i = x + z * NX; for (let L = 0; L < LAY; L++) { nav.h[i + L * NC] = 1e9; nav.ok[i + L * NC] = 0; } navCell(i); } }
 function navCell(i) {
     const x = (i % NX + .5) * CELL - W, z = (Math.floor(i / NX) + .5) * CELL - D, near = around(x, z).filter(b => x > b.x0 - 1.9 && x < b.x1 + 1.9 && z > b.z0 - 1.9 && z < b.z1 + 1.9), S = [0];
     for (const b of near) if ((b.ramp || b.floor) && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) { if (b.y0 > 1) S.push(b.y1); else S[0] = Math.max(S[0], b.y1); }
@@ -357,13 +364,13 @@ export function findPath(x0, z0, x1, z1, y0 = 0, y1 = 0) {
   const put = (n, k) => { let i = heap.length; heap.push(n); key.push(k); while (i) { const p = (i - 1) >> 1; if (key[p] <= k) break; heap[i] = heap[p]; key[i] = key[p]; i = p; } heap[i] = n; key[i] = k; };
   const pop = () => { const t = heap[0], n = heap.pop(), k = key.pop(), L = heap.length; if (L) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= L) break; if (c + 1 < L && key[c + 1] < key[c]) c++; if (key[c] >= k) break; heap[i] = heap[c]; key[i] = key[c]; i = c; } heap[i] = n; key[i] = k; } return t; };
   G[s] = 0; P[s] = -1; ST[s] = stamp; put(s, 0); let n = 0;
-  while (heap.length && n++ < (MAP === 'city' ? 3000 + 60 * Math.hypot(ex - s % NC % NX, ez - Math.floor(s % NC / NX)) : 16000)) {
+  while (heap.length && n++ < (MAP !== 'range' ? (MAP === 'city' ? 3000 : 9000) + 60 * Math.hypot(ex - s % NC % NX, ez - Math.floor(s % NC / NX)) : 16000)) {
     const c = pop(); if (CL[c] === stamp) continue; CL[c] = stamp; if (c === e) { const out = []; for (let i = e; i >= 0; i = P[i]) out.push(i); return out.reverse(); }
     const q = c % NC, cx = q % NX, cz = Math.floor(q / NX), y = nav.h[c], go = (a, b) => { const k = layer(a + b * NX, y); return k >= 0 && nav.ok[k] ? k : -1; };
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       if (!i && !j) continue; const a = cx + i, b = cz + j; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; const k = go(a, b);
       if (k < 0 || (i && j && (go(a, cz) < 0 || go(cx, b) < 0))) continue;
-      const g = G[c] + (i && j ? 1.414 : 1); if (ST[k] === stamp && (g >= G[k] || CL[k] === stamp)) continue; G[k] = g; P[k] = c; ST[k] = stamp; const ax = Math.abs(a - ex), az = Math.abs(b - ez); put(k, g + (Math.max(ax, az) + .414 * Math.min(ax, az)) * (MAP === 'city' ? 1.6 : 1)); // 넓은 맵은 조금 덜 짧아도 빨리 찾는 길
+      const g = G[c] + (i && j ? 1.414 : 1); if (ST[k] === stamp && (g >= G[k] || CL[k] === stamp)) continue; G[k] = g; P[k] = c; ST[k] = stamp; const ax = Math.abs(a - ex), az = Math.abs(b - ez); put(k, g + (Math.max(ax, az) + .414 * Math.min(ax, az)) * (MAP !== 'range' ? 1.6 : 1)); // 넓은 맵은 조금 덜 짧아도 빨리 찾는 길
     }
   }
   return null;

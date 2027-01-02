@@ -3,11 +3,12 @@ import { things } from './world.js';
 import * as THREE from 'three';
 import { col, tint } from './geo.js';
 import { ROUTE } from './gangnam.js';
+import { echo, gate, fold } from './wide.js';
 
 export const wayZ = x => { let i = 1; while (i < ROUTE.length - 1 && ROUTE[i][0] < x) i++; const p = ROUTE[i - 1], q = ROUTE[i], t = Math.max(0, Math.min(1, (x - p[0]) / (q[0] - p[0]))); return p[1] + (q[1] - p[1]) * t; };
 const PLAZA = [[-112, -58, -34, 34], [128, 176, -30, 30]], POND = [-20, 31, 19, 10.5], LAWN = [36, -28, 22, 15];
-const inPond = (x, z, m = 0) => ((x - POND[0]) / (POND[2] + m)) ** 2 + ((z - POND[1]) / (POND[3] + m)) ** 2 < 1;
-const paved = (x, z, m = 0) => Math.abs(z - wayZ(x)) < 10.5 + m || PLAZA.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m);
+const inPond = (x, z, m = 0) => (z = fold(z, 48),  ((x - POND[0]) / (POND[2] + m)) ** 2 + ((z - POND[1]) / (POND[3] + m)) ** 2 < 1);
+const paved = (x, z, m = 0) => (z = fold(z, 48), Math.abs(z - wayZ(x)) < 10.5 + m || PLAZA.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m));
 
 export function park(h) {
   const { brk, B, solid, tower, barrier, bus, boxes, ramps, pads, roofs, rnd, W, D, trees, tufts } = h;
@@ -63,28 +64,30 @@ export function park(h) {
   for (let x = -182, i = 0; x < 186; x += 13, i++) { const s = i % 2 ? 1 : -1, z = wayZ(x) + s * 11.6; if (Math.abs(x - 95) < 8 && s < 0) continue; B.prop.cyl(.08, .13, 5.6, DK, { x, y: 2.8, z, up: 1, n: 7 }).cyl(.42, .2, .3, DK, { x, y: 5.75, z, up: 1, n: 9 }); B.glow.cyl(.2, .26, .5, col('#ffe2b0', 2.6), { x, y: 5.4, z, up: 1, n: 9 }); const bx = x + 5; B.prop.box(2, .1, .6, WOOD, { x: bx, y: .5, z, c: .02 }).box(2, .5, .08, WOOD, { x: bx, y: .9, z: z + s * .3, rx: s * .15, c: .02 }); for (const e of [-.8, .8]) B.prop.box(.08, .5, .5, STL, { x: bx + e, y: .25, z, c: 0 }); }
   for (const [x, z] of [[-86, -14], [-36, -38], [40, 26], [-10, 18], [120, 34], [146, -24], [-170, -30], [36, -40]]) { pads.push({ x, z, r: 4.6 }); free(x, z, 13, 13); B.prop.cyl(4.6, 4.8, .14, col('#4b5257'), { x, y: .07, z, up: 1, n: 18 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; B.glow.box(.2, 1.6, .2, col('#7dffc0', 3), { x: x + Math.cos(a) * 4.7, y: .9, z: z + Math.sin(a) * 4.7, c: 0 }); } }
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = 134 + i * 8, z = s * 28; B.prop.cyl(.09, .13, 12, col('#c9ccca'), { x, y: 6, z, up: 1, n: 8 }).box(2.6, 1.6, .05, col(['#c5492f', '#e6e0cf', '#2f6b8f', '#d9a441', '#3f7a55'][i]), { x: x + 1.4, y: 10.8, z, rz: -.08, c: 0 }); }
-  B.glow.box(.3, .1, 22, col('#ffcf4a', 2.4), { x: 164, y: .06, z: 0, c: 0 }); for (const s of [-1, 1]) { B.prop.box(1, 9, 1, col('#4b5257'), { x: 164, y: 4.5, z: s * 11.4, c: .1 }); solid(164, s * 11.4, 1, 1, 9); B.glow.box(.2, 6, .2, col('#ffcf4a', 3), { x: 163.4, y: 5, z: s * 11.4, c: 0 }); }
+  gate('park', B, solid, col);
   free(73, 0, 28, 40); free(-73, 0, 28, 40);                                              // 팀전 출격 자리
   { const [x, z, w, d] = LAWN; free(x, z, w, d); }
 
+  for (const c of [-70, 36]) free(c, 0, 21, 96); free(-125, 0, 26, 24); free(125, 0, 26, 24); // 세로로 잇는 길과 출격 자리
+  echo(h, 48, wayZ, (x, z) => x > -112 && x < -72 && z > 5 || x > -84 && x < -60 && z < -18);
   /* 나무 */
   const plant = (k, x, z, H, hit = 1) => { trees.push({ k, x, z, H, r: rnd() * 6.283, c: .82 + rnd() * .36 }); if (hit) { const q = k[0] === 'g' ? .95 : k === 'pine' ? 1 : 1.25; solid(x, z, q, q, 9); things.push({ kind: 'forest', tree: trees[trees.length - 1], parts: [], boxes: [boxes[boxes.length - 1]] }); } };
-  const placed = [], near = (x, z, r) => placed.some(p => Math.hypot(p[0] - x, p[1] - z) < r), clear = (x, z) => !keep.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]) && !inPond(x, z, 2.2);
+  const placed = [], near = (x, z, r) => placed.some(p => Math.hypot(p[0] - x, p[1] - z) < r), clear = (x, z) => { const q = fold(z, 48); return !keep.some(b => x > b[0] && x < b[1] && q > b[2] && q < b[3]) && !inPond(x, z, 2.2); };
   for (const [x, z] of PL) for (const e of [-1.5, 0, 1.5]) { plant('bush', x + e, z, 2.3 + rnd() * .4, 0); trees[trees.length - 1].y = 1; }
   // 은행나무 가로수
-  for (let x = -184; x < 186; x += 9.5) for (const s of [-1, 1]) { const z = wayZ(x) + s * 14.6; if (Math.abs(z) > D - 2 || !clear(x, z) || PLAZA.some(p => x > p[0] && x < p[1])) continue; plant(rnd() < .5 ? 'ginkgo' : 'ginkgo2', x, z, 12.5 + rnd() * 3); placed.push([x, z]); }
-  for (let i = 0; i < 5200; i++) { const x = (rnd() - .5) * 2 * (W - 3), z = (rnd() - .5) * 2 * (D - 2.5); if (paved(x, z, 3.6) || !clear(x, z) || near(x, z, 8.2)) continue; placed.push([x, z]); const P = x > 58 && x < 130 ? .62 : x < -118 ? .3 : .12, r = rnd(); r < P ? plant('pine', x, z, 13 + rnd() * 5) : r < P + .3 ? plant('ginkgo', x, z, 12 + rnd() * 4) : r < P + .6 ? plant(rnd() < .5 ? 'oak' : 'oak2', x, z, 13 + rnd() * 4) : plant('ash', x, z, 14 + rnd() * 4); }
-  for (let i = 0; i < 150; i++) { const x = (rnd() - .5) * 2 * W, z = (rnd() - .5) * 2 * D; if (paved(x, z, 1) || !clear(x, z) || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.4)) continue; plant('bush', x, z, 1.5 + rnd() * 1.1, 0); }
+  for (const k of [0, -96, 96]) for (let x = -184; x < 186; x += 9.5) for (const s of [-1, 1]) { const z = wayZ(x) + s * 14.6 + k; if (Math.abs(z) > D - 2 || !clear(x, z) || PLAZA.some(p => x > p[0] && x < p[1])) continue; plant(rnd() < .5 ? 'ginkgo' : 'ginkgo2', x, z, 12.5 + rnd() * 3); placed.push([x, z]); }
+  for (let i = 0; i < 9000; i++) { const x = (rnd() - .5) * 2 * (W - 3), z = (rnd() - .5) * 2 * (D - 2.5); if (paved(x, z, 3.6) || !clear(x, z) || near(x, z, Math.abs(z) > 48 ? 11.5 : 9)) continue; placed.push([x, z]); const P = x > 58 && x < 130 ? .62 : x < -118 ? .3 : .12, r = rnd(); r < P ? plant('pine', x, z, 13 + rnd() * 5) : r < P + .3 ? plant('ginkgo', x, z, 12 + rnd() * 4) : r < P + .6 ? plant(rnd() < .5 ? 'oak' : 'oak2', x, z, 13 + rnd() * 4) : plant('ash', x, z, 14 + rnd() * 4); }
+  for (let i = 0; i < 260; i++) { const x = (rnd() - .5) * 2 * W, z = (rnd() - .5) * 2 * D; if (paved(x, z, 1) || !clear(x, z) || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.4)) continue; plant('bush', x, z, 1.5 + rnd() * 1.1, 0); }
   // 담 밖 숲
   for (let i = 0; i < 1500; i++) { const e = 34, x = (rnd() - .5) * 2 * (W + e), z = (rnd() - .5) * 2 * (D + e); if (Math.abs(x) < W + 5 && Math.abs(z) < D + 5 || near(x, z, 8.5)) continue; placed.push([x, z]); const r = rnd(); plant(r < .3 ? 'ginkgo2' : r < .5 ? 'pine' : r < .75 ? 'oak' : 'ash', x, z, 14 + rnd() * 6, 0); }
   // 풀
-  for (let i = 0; i < 9000 && tufts.length < 6500; i++) { const x = (rnd() - .5) * 2 * (W + 4), z = (rnd() - .5) * 2 * (D + 5); if (paved(x, z, .3) || inPond(x, z, .6)) continue; const y = roofs.reduce((v, r) => v, 0); tufts.push([x, y, z, .7 + rnd() * .8, rnd() * 3.14]); }
+  for (let i = 0; i < 16000 && tufts.length < 10500; i++) { const x = (rnd() - .5) * 2 * (W + 4), z = (rnd() - .5) * 2 * (D + 5); if (paved(x, z, .3) || inPond(x, z, .6)) continue; const y = roofs.reduce((v, r) => v, 0); tufts.push([x, y, z, .7 + rnd() * .8, rnd() * 3.14]); }
 
   /* 낮은 울타리와 바깥 여의도 */
   for (const s of [-1, 1]) { for (let x = -W; x <= W; x += 4) B.prop.box(.16, 1.8, .16, DK, { x, y: .9, z: s * (D + .4), c: 0 }); for (const y of [.5, 1.6]) B.prop.box(W * 2, .1, .08, DK, { y, z: s * (D + .4), c: 0 }); for (let z = -D; z <= D; z += 4) B.prop.box(.16, 1.8, .16, DK, { x: s * (W + .4), y: .9, z, c: 0 }); for (const y of [.5, 1.6]) B.prop.box(.08, .1, D * 2, DK, { x: s * (W + .4), y, z: 0, c: 0 }); }
   for (const s of [-1, 1]) for (let x = -W - 60; x < W + 60;) { const w = 22 + rnd() * 20, H = 32 + Math.floor(rnd() * 16) * 3.2; tower(rnd() < .65 ? B.glassO : B.out, x + w / 2, s * (D + 62 + rnd() * 14), w, 22, H, col(rnd() < .5 ? '#b9c2c0' : '#c3bba6'), 1); x += w + 8 + rnd() * 16; }
-  for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, r = 1 + rnd(), w = 20 + rnd() * 20; tower(rnd() < .6 ? B.glassO : B.out, Math.cos(a) * (270 + r * 70), Math.sin(a) * (110 + r * 90), w, w * .8, Math.round((40 + rnd() * rnd() * 110) / 3.2) * 3.2, col('#aab3b0'), 0); }
-  { const g = col('#e0a552', 1.15); for (const [w, y0, H] of [[34, 0, 60], [30, 60, 70], [26, 130, 62]]) B.glassO.box(w, H, w * .62, g, { x: 150, y: y0 + H / 2, z: -168, c: 0 }); for (const s of [-1, 1]) B.glassO.box(9, 176, 20, tint(g, .8), { x: 150 + s * 15, y: 88, z: -168, c: 0 }); } // 강변의 금빛 고층 탑
+  for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, r = 1 + rnd(), w = 20 + rnd() * 20; tower(rnd() < .6 ? B.glassO : B.out, Math.cos(a) * (270 + r * 70), Math.sin(a) * (170 + r * 90), w, w * .8, Math.round((40 + rnd() * rnd() * 110) / 3.2) * 3.2, col('#aab3b0'), 0); }
+  { const g = col('#e0a552', 1.15); for (const [w, y0, H] of [[34, 0, 60], [30, 60, 70], [26, 130, 62]]) B.glassO.box(w, H, w * .62, g, { x: 150, y: y0 + H / 2, z: -232, c: 0 }); for (const s of [-1, 1]) B.glassO.box(9, 176, 20, tint(g, .8), { x: 150 + s * 15, y: 88, z: -232, c: 0 }); } // 강변의 금빛 고층 탑
   { const x = -262, z = 6, c = col('#cfc9b8'); B.far.box(34, 24, 120, c, { x, y: 12, z, c: 0 }).box(40, 3, 128, tint(c, .8), { x, y: 25, z, c: 0 }); for (let i = 0; i < 12; i++) B.far.box(2.2, 24, 2.2, tint(c, 1.1), { x: x + 19, y: 12, z: z - 55 + i * 10, c: 0 }); for (let i = 0; i < 6; i++) { const r = 25 * Math.cos(i * .26), q = 25 * Math.cos((i + 1) * .26); B.far.cyl(q, r, 3.4, col('#6f9a8c', .95 + i * .04), { x, y: 28 + i * 3.3, z, up: 1, n: 22 }); } } // 멀리 보이는 둥근 지붕 의사당
 }
 

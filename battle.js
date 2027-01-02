@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CLASSES, Rig, MUZZLE, SUBMUZ, NOZZLE } from './mechs.js';
 import { reach, fall, W, D, pads, groundAt, ceilAt, pushOut, ray, hitN, sees, findPath, cellPos, okAt, nearCell, roofs, nav, MAP, root } from './world.js';
 import { stormAt } from './mars.js';
-import { Boss, routeAt, TOTAL, setRoute } from './boss.js';
+import { Boss, routeAt, routeOff, TOTAL, setRoute } from './boss.js';
 import { Asura } from './asura.js';
 import { Bulgasari } from './bulg.js';
 import { bulletOf } from './fx.js';
@@ -21,7 +21,8 @@ import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), e = V(), UP = new THREE.Vector3(0, 1, 0);
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
-const CITYX = 250; // 뉴욕 도심 팀전에서 출격하는 곳(가운데에서 m)
+// 팀전에서 출격하는 곳 [x, z]. 상대 팀은 점대칭 자리. 넓힌 맵은 대각선 양 끝이라 길을 꺾어 가며 만난다
+const HOME = { city: [250, 0], dock: [113, -46], park: [152, -96], mars: [156, -96], tokyo: [156, -96], gangnam: [150, -84] };
 const OVERS = new Set(['heron', 'turtle', 'proxy']), SEP = { x: 0, z: 0 };
 const NAMES = ['까치', '번개', '돌쇠', '보라매', '여울', '한울', '솔개', '가온', '마루', '두루', '바우', '미르', '새벽', '단비', '노을', '하랑', '강철', '벼락', '도담', '아라', '해일', '송골', '무쇠', '이든', '산들', '너울', '차돌', '회오리', '별똥', '우레', '온새', '칼바람'];
 const LV = [ // 난이도: 조준 오차, 회전 속도, 반응 시간, 피해 배율
@@ -39,7 +40,7 @@ export class Battle {
     this.shell.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(660), 3); this.shell.count = 0; this.shell.frustumCulled = false; scene.add(this.shell); this.air = new Drones(scene, mat, this); this.dents = new Dents(scene); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion();
   }
   start({ size, level, cls, limit, goal, auto, boss, bossMat, who, wave, range }) {
-    MAP === 'city' ? setRoute(wave ? 1.6 : 1, .7) : setRoute();
+    MAP === 'city' ? setRoute(MAP, wave ? 1.6 : 1, .7) : setRoute(MAP);
     this.range = range ? new Range(this) : null;
     this.talk.clear(); this.tac.clear(); this.wave?.clear(); this.wave = null; this.loot?.clear(); this.loot = new Loot(this); this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.smash.bp = null; this.smash.reset(); this.fx.di = this.fx.dec.count = 0;
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new ({ asura: Asura, bulgasari: Bulgasari }[who] || Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
@@ -56,7 +57,7 @@ export class Battle {
   }
   spawn(m) {
     if (m.dro) m.dro.alive = false; Nest.reset(m); m.dr = m.dn = m.last = m.dents = null; let cl = CLASSES[m.next]; const Z = m.mod?.size || 1; if (m.mod) cl = { ...cl, hp: Math.round(cl.hp * m.mod.hp), r: cl.r * Z, h: cl.h * Z, eye: cl.eye * Z, name: m.mod.name || cl.name }; m.cls = cl; const s = m.team ? 1 : -1, n = m.slot; m.rig = new Rig(cl); m.rig.root.scale.setScalar(Z);
-    m.pos.set(s * ((MAP === 'city' ? CITYX : 73) + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); if (MAP === 'city' && !this.wave && !this.boss && !this.range) cellPos(nearCell(m.pos.x, m.pos.z, 0), m.pos); /* 큰길 양쪽에서 나온다. 차와 방호벽은 피한다 */ m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
+    const H = HOME[MAP] || [73, 0]; m.pos.set(s * (H[0] + Math.floor(n / 8) * 4 - 2 - (H[1] ? (n % 2) * 6 : 0)), 0, s * H[1] + (n % 8 - (H[1] ? 2 : 3.5)) * (H[1] ? 3.6 : 5) * (n % 16 > 7 ? .9 : 1)); if (HOME[MAP] && !this.wave && !this.boss && !this.range) cellPos(nearCell(m.pos.x, m.pos.z, 0), m.pos); /* 큰길 양쪽에서 나온다. 차와 방호벽은 피한다 */ m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
     if (this.range) this.range.spawn(m); else if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
     Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, rc: 0, rq: 0, rn: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
     m.ai.path = null; m.ai.tgt = null; m.ai.way = null; m.ai.back = m.ai.rear = m.ai.eng = 0; m.ai.hp0 = m.hp; if (OVERS.has(cl.id)) m.ai.role = 'over'; else if (m.ai.role === 'over' || m.ai.role === 'flank') m.ai.role = 'front';
@@ -64,7 +65,7 @@ export class Battle {
   // 보스 모드 출격: 호위는 보스 뒤, 공격은 앞쪽 거리나 옥상
   bossSpawn(m) {
     const B = this.boss, esc = m.team === B.team, s = B.s + (esc ? -rand(20, 34) : rand(62, 84)); routeAt(s, a); if (s < 0) a.x += s; if (s > TOTAL) a.x += (s - TOTAL) * .4; a.x = clamp(a.x, -W + 6, W - 6);
-    const R = !esc && m.cls.id === 'heron' && m.bot ? roofs.filter(r => !r.gone && r.x - B.pos.x > 28 && r.x - B.pos.x < 105) : []; if (R.length) { const r = R[Math.floor(Math.random() * R.length)]; m.pos.set(r.x + rand(-2, 2), r.y, r.z); }
+    const R = !esc && m.cls.id === 'heron' && m.bot ? roofs.filter(r => !r.gone && r.x - B.pos.x > 28 && r.x - B.pos.x < 105 && Math.abs(r.z - B.pos.z) < 60) : []; if (R.length) { const r = R[Math.floor(Math.random() * R.length)]; m.pos.set(r.x + rand(-2, 2), r.y, r.z); }
     else { const c = nearCell(a.x + rand(-7, 7), a.z + ((m.slot % 5) - 2) * 4.4, 0); cellPos(c, m.pos); m.pos.x += rand(-.4, .4); }
     m.yaw = Math.atan2(-(B.pos.x - m.pos.x), -(B.pos.z - m.pos.z)); if (esc) m.yaw = -Math.PI / 2;
   }
@@ -391,9 +392,9 @@ export class Battle {
   }
 
   bossGoal(m) {
-    const B = this.boss, A = m.ai; if (m.team === B.team) { routeAt(B.s + rand(-12, 26), a); return [a.x + rand(-3, 3), 0, a.z + (Math.random() < .5 ? -1 : 1) * rand(2, 11)]; }
-    if (Math.random() < .4) { const R = roofs.filter(r => !r.gone && r.y < 10 && Math.abs(r.x - B.pos.x - 18) < 42); if (R.length) { const r = R[Math.floor(Math.random() * R.length)]; return [r.x + rand(-5, 5), r.y, r.z + rand(-3, 1)]; } }
-    routeAt(B.s + rand(8, 48), a); return [a.x, 0, MAP !== 'city' && Math.random() < .3 ? (Math.random() < .5 ? -1 : 1) * 35 : a.z + rand(-11, 11)];
+    const B = this.boss, A = m.ai; if (m.team === B.team) { routeOff(B.s + rand(-12, 26), (Math.random() < .5 ? -1 : 1) * rand(2, 11), a); return [a.x, 0, a.z]; }
+    if (Math.random() < .4) { const R = roofs.filter(r => !r.gone && r.y < 10 && Math.abs(r.x - B.pos.x - 18) < 42 && Math.abs(r.z - B.pos.z) < 44); if (R.length) { const r = R[Math.floor(Math.random() * R.length)]; return [r.x + rand(-5, 5), r.y, r.z + rand(-3, 1)]; } }
+    routeOff(B.s + rand(8, 48), MAP !== 'city' && Math.random() < .25 ? (Math.random() < .5 ? -1 : 1) * 32 : rand(-11, 11), a); return [a.x, 0, a.z];
   }
 
   draw(cam, frustum, hideMe) {

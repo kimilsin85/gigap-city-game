@@ -1,7 +1,7 @@
 // 보스 '아수라': 여섯 팔의 인간형 최종 AI. 두 발로 길을 걷고, 팔은 하나씩 부술 수 있다
 import * as THREE from 'three';
 import { Builder, col } from './geo.js';
-import { Boss, routeAt, TOTAL, SEG, BR, CH, SW } from './boss.js';
+import { Boss, routeAt, routeOff, TOTAL, SEG, BR, CH, SW } from './boss.js';
 import { sees, ray, groundAt } from './world.js';
 import { bulletOf } from './fx.js';
 import * as S from './sound.js';
@@ -86,7 +86,7 @@ export class Asura extends Boss {
   // 교차 광선: 두 광선포가 서로 엇갈리는 길을 쓸고 간다. 한 팔이 없으면 한 줄만 나온다
   startCross(E) {
     const t = E.reduce((p, m) => (m.pos.distanceTo(this.pos) < p.pos.distanceTo(this.pos) ? m : p)), f = (t.pos.x - this.pos.x) * -Math.sin(this.yaw) + (t.pos.z - this.pos.z) * -Math.cos(this.yaw) >= 0 ? 1 : -1; if (!this.strip2) this.strip2 = this.band(this.strip.material.clone(), this.B.scene);
-    const R = this.live(1).map((g, j) => { const L = []; for (let i = 0; i <= SEG; i++) { const s = this.s + f * (15 + i / SEG * 68); routeAt(s, a); if (s < 0) a.x += s; if (s > TOTAL) a.x += s - TOTAL; L.push([a.x, a.z + Math.cos(i / SEG * 9.4) * 7.5 * (j ? -1 : 1)]); } this.lay(j ? this.strip2 : this.strip, L); return { g, k: 'laser', t: 0, L, f }; });
+    const R = this.live(1).map((g, j) => { const L = []; for (let i = 0; i <= SEG; i++) { const s = this.s + f * (15 + i / SEG * 68); routeOff(s, Math.cos(i / SEG * 9.4) * 7.5 * (j ? -1 : 1), a); if (s < 0) a.x += s; if (s > TOTAL) a.x += s - TOTAL; L.push([a.x, a.z]); } this.lay(j ? this.strip2 : this.strip, L); return { g, k: 'laser', t: 0, L, f }; });
     this.pat = { k: 'cross', t: 0, L: R[0].L, R, f }; S.charge(this.pos, CH); S.siren(); this.B.on.pattern?.(this, 'cross');
   }
   cross(P, dt) { let on = 0; P.R.forEach((q, j) => { q.t = P.t; if (!q.g.on) return; on++; h.copy(q.g.tip); const pat = this.pat; this.laser(q, dt, j ? this.strip2 : this.strip, h); if (this.pat !== pat) { this.pat = pat; P.end = 1; } }); if (P.end || !on) this.pat = null; }

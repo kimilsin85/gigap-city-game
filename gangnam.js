@@ -1,6 +1,7 @@
 // 강남 거리: 좁은 도로와 광장이 번갈아 이어지는 380m 전장. 간판 글자는 모두 업종 이름으로 새로 만들었다
 import * as THREE from 'three';
 import { col, tint } from './geo.js';
+import { echo, gate } from './wide.js';
 
 export const ROUTE = [[-158, 0], [-112, 0], [-86, -8], [-60, 0], [12, 0], [36, 8], [60, 0], [128, 0], [164, 0]];
 // 건물 줄: [중심 x, 너비, 북쪽 종류, 남쪽 종류]  o=들어갈 수 있는 폐건물, g=유리 빌딩, f=낡은 상가
@@ -67,16 +68,17 @@ export function gangnam(h) {
   bus(-84, 15); bus(34, -14); bus(-160, 9.4); bus(108, -9.6); bus(152, -13);
   for (const [x, z, r] of [[-105, -14, 0], [-92, 27, 1], [-66, 13, 0], [-77, -28, 1], [16, 16, 0], [44, 26, 1], [30, -28, 0], [56, -14, 1], [140, 13, 0], [160, 22, 1], [172, -10, 0], [-140, 35, 1], [-30, -35, 1], [84, 36, 1], [116, -36, 1], [-38, 36, 1], [6, -36, 1]]) slabUp(x, z, r);
   barrier(-128, -9, 0); barrier(-36, 9, 0); barrier(-8, -9, 0); barrier(82, 9.4, 0); barrier(-96, -25, 1); barrier(40, 15, 0); barrier(148, 6, 1); barrier(-115, 24, 1);
-  container(-88, -33, 0, 2); container(46, -30, 1, 1); container(154, 33, 0, 2);
+  container(-104, -33, 0, 2); container(52, -33, 1, 1); container(154, 33, 0, 2);
   const CAR = ['#d9731f', '#c9c4ba', '#3a3d42', '#d9731f', '#6b6f72', '#a03a2e', '#ddd8cc'];
   for (const [x, z, r] of [[-170, -6, 1.4], [-138, 5, 1.7], [-131, 9, .3], [-118, -4, 2.2], [-94, 8, .9], [-73, 5, 1.8], [-63, -8, 1.2], [-42, -6, 1.5], [-27, 7, 1.9], [-12, 5, 1.4], [8, -7, .5], [20, 5, 1.2], [46, 4, 2], [66, -6, 1.6], [90, 6, 1.4], [104, 7, 2.4], [121, 6, 1.7], [136, -6, .8], [158, 10, 1.9], [170, 12, .4], [-150, 34, .2], [92, -35, 3], [-20, 34, .1]]) car(x, z, r, col(CAR[Math.floor(rnd() * 7)]));
   for (const [x, z] of [[-90, 38], [-56, -36], [28, 38], [-2, 36], [142, -38], [68, -36], [-150, -36], [112, 36]]) { pads.push({ x, z, r: 4.6 }); B.prop.cyl(4.6, 4.8, .14, col('#4b5257'), { x, y: .07, z, up: 1, n: 18 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; B.glow.box(.2, 1.6, .2, col('#7dffc0', 3), { x: x + Math.cos(a) * 4.7, y: .9, z: z + Math.sin(a) * 4.7, c: 0 }); } }
   // 도로 표지와 신호등
   for (const [x, s, t] of [[-114, 1, 2], [-57, -1, 3], [15, 1, 2], [61, -1, 3], [133, 1, 2]]) { brk('lamp', () => { const z = s * 13; B.prop.box(.3, 7.4, .3, STL, { x, y: 3.7, z, c: 0 }).box(.24, .24, 5, STL, { x, y: 7.2, z: z - s * 2.4, c: 0 }); sign.pick(t, x, 6.3, z - s * 2.6, s, 4.6, 1.9, 1); B.prop.box(.5, .5, 1.6, DK, { x, y: 7.2, z: z - s * 5, c: .05 }); B.glow.box(.1, .3, .3, col('#ff5a30', 5), { x: x - .28, y: 7.2, z: z - s * 5.5, c: 0 }); })(); }
+  echo(h, 42);
   // 돌무더기
-  for (let i = 0; i < 260; i++) { const x = (rnd() - .5) * 2 * W, z = (rnd() - .5) * 2 * (D - 3); if (Math.abs(z) > 6 && Math.abs(z) < 11) continue; const q = .2 + rnd() * rnd() * 1.1; B.wall.box(q * 1.6, q, q * 1.2, tint(CON, .6 + rnd() * .4), { x, y: q * .3, z, rx: rnd(), ry: rnd() * 3, rz: rnd() * .5, c: .05 }); }
+  for (let i = 0; i < 480; i++) { const x = (rnd() - .5) * 2 * W, z = (rnd() - .5) * 2 * (D - 3); if (Math.abs(z) > 6 && Math.abs(z) < 11) continue; const q = .2 + rnd() * rnd() * 1.1; B.wall.box(q * 1.6, q, q * 1.2, tint(CON, .6 + rnd() * .4), { x, y: q * .3, z, rx: rnd(), ry: rnd() * 3, rz: rnd() * .5, c: .05 }); }
   // 도착 지점
-  B.glow.box(.3, .1, 22, col('#ffcf4a', 2.4), { x: 164, y: .06, z: 0, c: 0 }); for (const s of [-1, 1]) { B.prop.box(1, 9, 1, col('#4b5257'), { x: 164, y: 4.5, z: s * 11.4, c: .1 }); solid(164, s * 11.4, 1, 1, 9); B.glow.box(.2, 6, .2, col('#ffcf4a', 3), { x: 163.4, y: 5, z: s * 11.4, c: 0 }); }
+  gate('gangnam', B, solid, col);
 
   // 바깥 거리와 고층 빌딩
   const FC = ['#b5b2a2', '#a3a298', '#8f9088', '#c0bcab'];

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder, col } from './geo.js';
 import { ROUTE } from './gangnam.js';
+import { WIDE, bentRoute } from './wide.js';
 import { drone } from './drones.js';
 import { sees, ray, groundAt } from './world.js';
 import { bulletOf } from './fx.js';
@@ -12,8 +13,10 @@ const HIP = [[4.6, 4.6], [-4.6, 4.6], [4.6, -4.6], [-4.6, -4.6]], REST = [[7.9, 
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
 let R = ROUTE, LEN = []; export let TOTAL = 0;
 // 맵에 맞춰 길을 바꾼다: 가로(kx)와 세로(kz) 배율
-export function setRoute(kx = 1, kz = 1) { R = ROUTE.map(([x, z]) => [x * kx, z * kz]); LEN = []; let s = 0; R.forEach((p, i) => { if (i) s += Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]); LEN.push(s); }); TOTAL = s; }
+export function setRoute(map, kx = 1, kz = 1) { R = WIDE[map] ? bentRoute(map) : ROUTE.map(([x, z]) => [x * kx, z * kz]); LEN = []; let s = 0; R.forEach((p, i) => { if (i) s += Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]); LEN.push(s); }); TOTAL = s; }
 setRoute();
+// 길 가운데에서 옆으로 k만큼 벗어난 자리. 꺾인 길에서도 늘 길을 가로지르는 쪽이다
+const _p = new THREE.Vector3(), _q = new THREE.Vector3(); export function routeOff(s, k, o) { routeAt(s - 1, _p); routeAt(s + 1, _q); const x = _q.x - _p.x, z = _q.z - _p.z, l = Math.hypot(x, z) || 1; routeAt(s, o); o.x -= z / l * k; o.z += x / l * k; return o; }
 export function routeAt(s, o) { s = clamp(s, 0, TOTAL); let i = 1; while (i < LEN.length - 1 && LEN[i] < s) i++; const t = (s - LEN[i - 1]) / (LEN[i] - LEN[i - 1]), p = R[i - 1], q = R[i]; return o.set(p[0] + (q[0] - p[0]) * t, 0, p[1] + (q[1] - p[1]) * t); }
 
 const MA = col('#6d7274', 1.25), SU = col('#90908a', 1.25), GU = col('#4b5055', 1.2), DA = col('#25282c', 1.2), ST = col('#a0a6aa', 1.3), HAZ = col('#c79a3a', 1.3), EYE = col('#ff5a2a', 6), CORE = col('#6fe8ff', 6);
@@ -77,7 +80,7 @@ export class Boss {
     if (this.hp < this.cls.hp * (this.stage - 1) / 3 && this.stage > 1) { this.stage--; this.stall = 7; this.pat = null; this.tP = 9; if (this.stage === 1) this.tR = 7; B.on.stage?.(this); S.play('g-boombig', this.pos, 1, .6); fx.boom(this.body.x, this.body.y, this.body.z, 2); }
     this.stall = Math.max(0, this.stall - dt); let near = 0; for (const m of B.mechs) if (m.alive && m.team === this.team && Math.hypot(m.pos.x - this.pos.x, m.pos.z - this.pos.z) < 42) near++;
     this.alone = !near; const sp = this.stall > 0 ? 0 : near ? 1.18 : .55; if (this.rage > .5) this.s += sp * dt * .2; if (this.tR && (this.tR -= dt) <= 0) { this.tR = 0; this.mad = 1; S.siren(); S.play('g-boombig', null, .9, .55); fx.boom(this.body.x, this.body.y + 3, this.body.z, 2.4); if (B.me) B.me.shake = 1; this.launch(8); B.on.pattern?.(this, 'rage'); } if (this.mad) { this.rage = Math.min(1, this.rage + dt * .8); if (Math.random() < dt * 16) fx.add(this.body.x + rand(-4, 4), this.body.y + rand(-1, 3), this.body.z + rand(-6, 6), rand(-1, 1), rand(4, 9), rand(-1, 1), rand(.6, 1.2), .3, 1.4, 5, 1.5, .3, .6, 1, 1); }
-    this.s += sp * dt; routeAt(this.s, a); routeAt(this.s + 6, b); this.vel.subVectors(a, this.pos).divideScalar(Math.max(dt, .001)); this.pos.copy(a); const ty = Math.atan2(-(b.x - a.x), -(b.z - a.z)); if (this.s < TOTAL - 7) this.yaw += clamp(wrap(ty - this.yaw), -.12 * dt, .12 * dt);
+    this.s += sp * dt * Math.max(1, TOTAL / 327); /* 길이 길어도 도착까지 걸리는 시간은 같다 */ routeAt(this.s, a); routeAt(this.s + 6, b); this.vel.subVectors(a, this.pos).divideScalar(Math.max(dt, .001)); this.pos.copy(a); const ty = Math.atan2(-(b.x - a.x), -(b.z - a.z)); if (this.s < TOTAL - 7) this.yaw += clamp(wrap(ty - this.yaw), -.16 * dt, .16 * dt);
     // 걸음: 대각선 두 발씩 번갈아 옮긴다
     for (const g of [0, 1]) if (!this.legs.some(l => l.t < 1)) { let far = 0; this.legs.forEach((l, i) => { if (l.g === g) far = Math.max(far, this.rest(i, a).distanceTo(l.p)); }); if (far > 2.3) this.legs.forEach((l, i) => { if (l.g === g) { l.from.copy(l.p); this.rest(i, l.to).addScaledVector(this.vel, 2.3); l.t = 0; } }); }
     for (const l of this.legs) if (l.t < 1) { l.t = Math.min(1, l.t + dt / 1.25); const k = l.t * l.t * (3 - 2 * l.t); l.p.lerpVectors(l.from, l.to, k).setY(Math.sin(l.t * Math.PI) * 3.4); if (l.t >= 1) this.stomp(l.p); }
@@ -108,7 +111,7 @@ export class Boss {
   // 도로 레이저: 3초 동안 바닥에 길을 보여 준 뒤, 가까운 곳에서 먼 곳으로 지그재그로 쓸고 간다
   startLaser(E) {
     const t = E.reduce((u, m) => (m.pos.distanceTo(this.pos) < u.pos.distanceTo(this.pos) ? m : u)), f = (t.pos.x - this.pos.x) * -Math.sin(this.yaw) + (t.pos.z - this.pos.z) * -Math.cos(this.yaw) >= 0 ? 1 : -1, L = [], sd = Math.random() < .5 ? 1 : -1; let px = 0, pz = 0;
-    for (let i = 0; i <= SEG; i++) { const s = this.s + f * (15 + i / SEG * 68); routeAt(s, a); if (s < 0) a.x += s; if (s > TOTAL) a.x += s - TOTAL; L.push([a.x, a.z + Math.sin(i / SEG * 9.4) * 7.5 * sd]); }
+    for (let i = 0; i <= SEG; i++) { const s = this.s + f * (15 + i / SEG * 68); routeOff(s, Math.sin(i / SEG * 9.4) * 7.5 * sd, a); if (s < 0) a.x += s; if (s > TOTAL) a.x += s - TOTAL; L.push([a.x, a.z]); }
     this.pat = { k: 'laser', t: 0, L, f }; this.lay(this.strip, L);
     S.charge(this.pos, CH); S.siren(); this.B.on.pattern?.(this, 'laser');
   }

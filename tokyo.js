@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { col, tint } from './geo.js';
 import { signs } from './gangnam.js';
+import { echo, gate } from './wide.js';
 
 export const JP = {
   font: '"Dela Gothic One","Black Han Sans",sans-serif',
@@ -54,14 +55,15 @@ export function tokyo(h) {
   });
 
   /* 고가 철길: 위는 저격 자리, 아래는 숨는 길 */
-  slab(-W, W, RZ0, RZ1, RAIL, col('#9d978c')); B.far.box(140, .9, 11.5, col('#9d978c'), { x: -W - 74, y: RAIL - .45, z: 38.2, c: 0 }).box(140, .9, 11.5, col('#9d978c'), { x: W + 74, y: RAIL - .45, z: 38.2, c: 0 });
-  for (let x = -186; x <= 186; x += 12) for (const z of [34, 42.6]) { solid(x, z, 1.5, 1.5, RAIL - .9); B.wall.box(1.5, RAIL - .9, 1.5, CON, { x, y: (RAIL - .9) / 2, z, c: .12 }); }
-  for (let x = -186; x <= 186; x += 12) B.wall.box(1.2, .8, 10.6, tint(CON, .8), { x, y: RAIL - 1.2, z: 38.3, c: .05 });
-  for (const z of [40.9, 42.5]) B.trim.box(W * 2, .18, .14, STL, { x: 0, y: RAIL + .22, z, c: 0 }); for (let x = -W + 1; x < W; x += 2.6) B.trim.box(.4, .12, 2.7, col('#6b5a48'), { x, y: RAIL + .08, z: 41.7, c: 0 });
+  const CUT = [[-W, -91], [-67, 67], [91, W]], cut = (a, b, f) => { for (const [p, q] of CUT) { const u = Math.max(a, p), v = Math.min(b, q); if (v - u > .5) f(u, v); } }; cut(-W, W, (a, b) => slab(a, b, RZ0, RZ1, RAIL, col('#9d978c')));
+  for (const c of [-91, -67, 67, 91]) for (let i = 0; i < 7; i++) { const s = Math.abs(c) > 80 ? -Math.sign(c) : Math.sign(c); B.prop.box(1.4 + (i % 3) * .7, .12, .12, col('#6b4a38'), { x: c + s * .8, y: RAIL - .3 - (i % 2) * .4, z: RZ0 + .8 + i * 1.6, rz: -s * (.2 + (i % 3) * .2), c: 0 }); B.wall.box(.9 + (i * 7 % 5) * .3, .5 + (i % 3) * .25, .9, tint(CON, .75), { x: c + s * (i * 5 % 4) * .7, y: .25, z: RZ0 + 1 + i * 1.5, ry: i, rx: i * .3, c: .08 }); } B.far.box(140, .9, 11.5, col('#9d978c'), { x: -W - 74, y: RAIL - .45, z: 38.2, c: 0 }).box(140, .9, 11.5, col('#9d978c'), { x: W + 74, y: RAIL - .45, z: 38.2, c: 0 });
+  for (let x = -186; x <= 186; x += 12) if (Math.abs(Math.abs(x) - 79) > 11) for (const z of [34, 42.6]) { solid(x, z, 1.5, 1.5, RAIL - .9); B.wall.box(1.5, RAIL - .9, 1.5, CON, { x, y: (RAIL - .9) / 2, z, c: .12 }); }
+  for (let x = -186; x <= 186; x += 12) if (Math.abs(Math.abs(x) - 79) > 11) B.wall.box(1.2, .8, 10.6, tint(CON, .8), { x, y: RAIL - 1.2, z: 38.3, c: .05 });
+  for (const z of [40.9, 42.5]) cut(-W, W, (a, b) => B.trim.box(b - a, .18, .14, STL, { x: (a + b) / 2, y: RAIL + .22, z, c: 0 })); for (let x = -W + 1; x < W; x += 2.6) if (Math.abs(Math.abs(x) - 79) > 12) B.trim.box(.4, .12, 2.7, col('#6b5a48'), { x, y: RAIL + .08, z: 41.7, c: 0 });
   // 난간. 경사로와 테라스가 붙는 곳은 비운다
-  for (const [a, b] of [[-190, -131], [-121, -108], [-100, -68], [-60, -50], [-33, -22], [-14, -4], [4, 14], [22, 33], [50, 60], [68, 100], [108, 121], [131, 190]]) wall(a, b, RZ0, RZ0 + .3, RAIL, 1.35, col('#b4aea2'));
-  wall(-W, W, RZ1 - .3, RZ1, RAIL, 1.6, col('#b4aea2'));
-  for (let x = -180; x <= 180; x += 24) { bar(B.trim, V(x, RAIL, 43.4), V(x, RAIL + 6.4, 43.4), .3, STL); bar(B.trim, V(x, RAIL + 6, 43.4), V(x, RAIL + 6, 40.6), .18, STL); } bar(B.trim, V(-W, RAIL + 5.7, 41.7), V(W, RAIL + 5.7, 41.7), .06, DK);
+  for (const [a, b] of [[-190, -131], [-121, -108], [-100, -68], [-60, -50], [-33, -22], [-14, -4], [4, 14], [22, 33], [50, 60], [68, 100], [108, 121], [131, 190]]) cut(a, b, (a, b) => wall(a, b, RZ0, RZ0 + .3, RAIL, 1.35, col('#b4aea2')));
+  cut(-W, W, (a, b) => wall(a, b, RZ1 - .3, RZ1, RAIL, 1.6, col('#b4aea2')));
+  for (let x = -180; x <= 180; x += 24) if (Math.abs(Math.abs(x) - 79) > 12) { bar(B.trim, V(x, RAIL, 43.4), V(x, RAIL + 6.4, 43.4), .3, STL); bar(B.trim, V(x, RAIL + 6, 43.4), V(x, RAIL + 6, 40.6), .18, STL); } bar(B.trim, V(-W, RAIL + 5.7, 41.7), V(W, RAIL + 5.7, 41.7), .06, DK);
   const train = (x, n) => { for (let i = 0; i < n; i++) { const X = x + i * 18.6, q = B.prop; solid(X, 41.7, 18, 2.9, 3.9, RAIL); q.box(18, 2.9, 2.8, col('#cfd2d0'), { x: X, y: RAIL + 2.1, z: 41.7, c: .2 }).box(17, .4, 2.3, col('#8f9492'), { x: X, y: RAIL + 3.7, z: 41.7, c: .1 }).box(18.04, .42, 2.86, col('#4f9a4a'), { x: X, y: RAIL + 1.2, z: 41.7, c: 0 }).box(16, .5, 2.2, DK, { x: X, y: RAIL + .5, z: 41.7, c: 0 }); for (let j = 0; j < 8; j++) (rnd() < .6 ? B.glow : B.trim).box(1.5, .95, 2.86, rnd() < .6 ? LIT : col('#2a3238'), { x: X - 7.7 + j * 2.2, y: RAIL + 2.35, z: 41.7, c: 0 }); } };
   train(-47, 3); train(38, 2); train(-150, 2); train(112, 3);
   // 경사로, 층계참, 옥상 테라스
@@ -110,7 +112,7 @@ export function tokyo(h) {
   /* 엄폐물 */
   mir(e => {
     bus(e * 38, -11.4); bus(e * 93, 11.2); bus(e * 118, -10.6); barrier(e * 63, -10.8, 0); barrier(e * 66, 9.6, 1); barrier(e * 86, -22, 0); barrier(e * 72, 24, 0); barrier(e * 27, 12.6, 0); barrier(e * 18, -12.4, 1); barrier(e * 140, 11.4, 0); barrier(e * 105, 30, 1); barrier(e * 16, 30, 0); barrier(e * 30, -29.5, 1); barrier(e * 54, -29.2, 0); barrier(e * 150, -11, 0);
-    pads.push({ x: e * 84, z: 38.3, r: 4 }, { x: e * 78, z: -40, r: 4.6 }, { x: e * 170, z: 38, r: 4.4 }, { x: e * 135, z: -38, r: 4.4 });
+    pads.push({ x: e * 96, z: 38.3, r: 4 }, { x: e * 78, z: -40, r: 4.6 }, { x: e * 170, z: 38, r: 4.4 }, { x: e * 135, z: -38, r: 4.4 });
   });
   for (const { x, z, r } of pads) { B.prop.cyl(r, r + .2, .14, col('#4b5257'), { x, y: .07, z, up: 1, n: 14 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + .78; B.glow.box(.2, 1.6, .2, col('#7dffc0', 3), { x: x + Math.cos(a) * r, y: .9, z: z + Math.sin(a) * r, c: 0 }); } }
   const CAR = ['#e0b02c', '#d8d5cc', '#2c2f36', '#3d6a4a', '#e0b02c', '#8d3a30', '#c9ccd0'];
@@ -119,11 +121,14 @@ export function tokyo(h) {
   for (const e of [-1, 1]) for (const x of [32, 54, 96, 116, 136, 156, 176]) for (const s of [-1, 1]) { const X = e * x, z = s * 13; brk('lamp', () => { B.trim.cyl(.09, .15, 7, STL, { x: X, y: 3.5, z, up: 1, n: 6 }).box(.14, .14, 2.2, STL, { x: X, y: 7, z: z - s, c: 0 }); B.glow.box(.34, .1, 1, LAMP, { x: X, y: 6.9, z: z - s * 1.7, c: 0 }); })(); }
   for (const e of [-1, 1]) for (const x of [64.6, 91.4]) { const X = e * x, s = x < 80 ? 1 : -1, z = s * 12.6; brk('lamp', () => { B.prop.box(.28, 6.8, .28, STL, { x: X, y: 3.4, z, c: 0 }).box(.2, .2, 4.4, STL, { x: X, y: 6.6, z: z - s * 2.2, c: 0 }).box(.4, .6, 1.8, DK, { x: X, y: 6.6, z: z - s * 4.2, c: .05 }); for (let i = 0; i < 3; i++) B.glow.box(.44, .34, .34, col(['#38d08a', '#5a4a20', '#5a201a'][i], i ? .5 : 2.2), { x: X, y: 6.6, z: z - s * (3.65 + i * .55), c: 0 }); sign.pick(x < 80 ? 0 : 2, X, 5.4, z - s * 1.6, s, 3.4, .9, 1); })(); }
   // 도착 지점
-  B.glow.box(.3, .1, 22, col('#ffcf4a', 2.4), { x: 164, y: .06, z: 0, c: 0 }); for (const s of [-1, 1]) { B.prop.box(1, 9, 1, col('#4b5257'), { x: 164, y: 4.5, z: s * 11.4, c: .1 }); solid(164, s * 11.4, 1, 1, 9); B.glow.box(.2, 6, .2, col('#ffcf4a', 3), { x: 163.4, y: 5, z: s * 11.4, c: 0 }); }
+  gate('tokyo', B, solid, col);
 
+  echo(h, 48, undefined, (x, z) => Math.abs(x) < 31.5 && Math.abs(z) < 30.8);
+  // 철탑이 없는 바깥 띠 가운데: 벚나무 공원
+  for (const s of [-1, 1]) { for (const [x, z, k] of [[-24, 72, 1.3], [-12, 78, 1.1], [4, 70, 1.2], [16, 80, 1.3], [26, 72, 1], [-27, 84, 1], [27, 84.5, 1]]) cherry(x * s, z * s, k); for (const [x, z, r] of [[-18, 82, 0], [10, 75, 1], [-4, 82, 0], [20, 74, 0], [-16, 72, 1]]) barrier(x * s, z * s, r); vend(-2 * s, 76 * s, 1, 3); bus(8 * s, 91 * s); for (const x of [-20, -7, 7, 20]) B.prop.box(3, .5, .8, CON, { x: x * s, y: .3, z: 86 * s, c: .06 }); }
   /* 바깥 거리와 도심 */
   for (const s of [-1, 1]) for (let x = -W - 6; x < W + 6;) { const w = 13 + rnd() * 12, g = rnd() < .35, H = 12.8 + Math.floor(rnd() * 6) * 3.2; tower(g ? B.glassO : B.out, x + w / 2, s * (D + 11), w, 16, H, col(g ? '#c4bfc4' : PC[Math.floor(rnd() * 6)]), 1); x += w + (rnd() < .3 ? 5 : .5); }
-  for (const s of [-1, 1]) for (const [z, dd] of [[-36, 24], [-18.5, 9], [18.5, 9], [28, 8]]) tower(B.glassO, s * (W + 13), z, 18, dd, 19.2 + Math.floor(rnd() * 7) * 3.2, col('#bdb6ba'), 1);
+  for (const s of [-1, 1]) for (const k of [-96, 0, 96]) for (const [z0, dd] of [[-36, 24], [-18.5, 9], [18.5, 9], [28, 8]]) { const z = z0 + k; if (Math.abs(z) < D) tower(B.glassO, s * (W + 13), z, 18, dd, 19.2 + Math.floor(rnd() * 7) * 3.2, col('#bdb6ba'), 1); }
   for (let i = 0; i < 64; i++) { const a = rnd() * 6.283, r = 1 + rnd(), g = rnd() < .5, w = 16 + rnd() * 18, H = Math.round((22 + rnd() * rnd() * 95) / 3.2) * 3.2, x = Math.cos(a) * (240 + r * 60), z = Math.sin(a) * (85 + r * 70); if (Math.abs(z) < 16) continue; tower(g ? B.glassO : B.out, x, z, w, w * (.7 + rnd() * .4), H, col(g ? '#b7afb6' : '#a3958c', .9), 0); }
 }
 
