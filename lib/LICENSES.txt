@@ -307,3 +307,10 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+Poly Haven (CC0) - https://polyhaven.com
+modular_urban_apartments_facade, modular_factory_facade, street_lamp_01, fire_hydrant, covered_car, trashbag, metal_trash_can, utility_box_01, asphalt_02, concrete_pavement_02
+
+Downtown City MegaKit [Standard] by Quaternius (CC0 1.0) - https://quaternius.com
+Building_Large_2, Building_Medium_2_001, Building_Small_1

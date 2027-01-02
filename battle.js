@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CLASSES, Rig, MUZZLE, SUBMUZ, NOZZLE } from './mechs.js';
 import { W, D, pads, groundAt, ceilAt, pushOut, ray, hitN, sees, findPath, cellPos, okAt, nearCell, roofs, nav, MAP, root } from './world.js';
 import { stormAt } from './mars.js';
-import { Boss, routeAt, TOTAL } from './boss.js';
+import { Boss, routeAt, TOTAL, setRoute } from './boss.js';
 import { Asura } from './asura.js';
 import { Bulgasari } from './bulg.js';
 import { bulletOf } from './fx.js';
@@ -38,6 +38,7 @@ export class Battle {
     this.shell.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(660), 3); this.shell.count = 0; this.shell.frustumCulled = false; scene.add(this.shell); this.air = new Drones(scene, mat, this); this.dents = new Dents(scene); this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion();
   }
   start({ size, level, cls, limit, goal, auto, boss, bossMat, who, wave, range }) {
+    MAP === 'city' ? setRoute(wave ? 1.6 : 1, .7) : setRoute();
     this.range = range ? new Range(this) : null;
     this.talk.clear(); this.tac.clear(); this.wave?.clear(); this.wave = null; this.loot?.clear(); this.loot = new Loot(this); this.dents.clear(); if (this.dents.root !== root) { this.dents.root = root; this.dents.setMap(root, W, D); } this.smash.bp = null; this.smash.reset(); this.fx.di = this.fx.dec.count = 0;
     this.boss?.dispose(); this.boss = null; this.air.clear(); this.bossMode = !!boss; if (boss) this.boss = new ({ asura: Asura, bulgasari: Bulgasari }[who] || Boss)(this.scene, bossMat, this, boss === 'escort' ? 0 : 1, size); // 사용자는 항상 청팀. escort면 보스가 우리 편
@@ -246,7 +247,7 @@ export class Battle {
         if (M.kind === 'gun') { this.fx.tracer(b, d, tl, bulletOf(m, this), M.tw || .08); if (!(m.me && this.firstPerson)) this.fx.muzzle(b, d, .52); if (m.me) this.fx.flash(b.x + d.x, b.y + .3, b.z + d.z, 35 + Math.random() * 25, .06); if (!arm) { S.play(m.siege ? 'mc' : 'mg', snd, m.me ? m.siege ? .62 : .9 : .6, 1, m.me ? 0 : .04); m.mgT = .001; m.mgN = m.siege ? 'mc-end' : 'mg-end'; } if (m.me) m.shake = Math.max(m.shake, .1); }
         else { this.fx.beam(b, d, tl, new THREE.Color(1.6, 3.4, 6), m.zoom ? .07 : .16); this.fx.beam(b, d, tl, new THREE.Color(.25, .7, 1.8), m.zoom ? .2 : .5, .55); if (!(m.me && m.zoom)) { this.fx.muzzle(b, d, 1.6); this.fx.flash(b.x, b.y, b.z, 160, .2); } S.heavyShot(snd); if (m.me) m.shake = .8; }
         if (t) { this.dent(t, m.eye, c, e, M.kind === 'rail' ? 1.05 : .55); this.hurt(t, M.dmg, m, e, 'hit'); this.fx.spark(e.x, e.y, e.z, a.copy(c).negate(), M.kind === 'rail' ? 16 : 5, 1); if (Math.random() < .4) t.me ? S.clang(null, .3) : S.thud(t.pos, .3); }
-        else if (len < M.range - .1) { ray(m.eye, c, M.range); this.fx.spark(e.x, e.y, e.z, hitN, M.kind === 'rail' ? 12 : 4); if (!this.dents.onWall(e, c, M.kind === 'rail' ? 1.5 : .62) && MAP === 'park' && Math.abs(e.x) < W - 1 && Math.abs(e.z) < D - 1) this.fx.mark(e.x, e.y, e.z, hitN, .5); }
+        else if (len < M.range - .1) { ray(m.eye, c, M.range); this.fx.spark(e.x, e.y, e.z, hitN, M.kind === 'rail' ? 12 : 4); if (!this.dents.onWall(e, c, M.kind === 'rail' ? 1.5 : .62) && (MAP === 'park' || MAP === 'city') && Math.abs(e.x) < W - 1 && Math.abs(e.z) < D - 1) this.fx.mark(e.x, e.y, e.z, hitN, .5); }
       } else if (M.kind === 'cannon') { // 화면 가운데가 가리키는 곳으로 날아가게 한다
         const wall = ray(m.eye, c, 200); this.hitMech(m.eye, c, wall, m.team, m); e.copy(m.eye).addScaledVector(c, Math.max(12, this.hitT)); d.subVectors(e, b).normalize(); this.shot('shell', b, d, M.speed, M.dmg, M.splash, m, 2.4); this.fx.muzzle(b, d, m.me ? this.firstPerson ? 1.3 : 3.8 : 2.6); this.fx.flash(b.x, b.y, b.z, 170, .14); S.play('g-boom', snd, .75, .8); S.play('g-spear', snd, .4, .5); if (m.me) m.shake = .9;
       } else { // 화염
@@ -391,7 +392,7 @@ export class Battle {
   bossGoal(m) {
     const B = this.boss, A = m.ai; if (m.team === B.team) { routeAt(B.s + rand(-12, 26), a); return [a.x + rand(-3, 3), 0, a.z + (Math.random() < .5 ? -1 : 1) * rand(2, 11)]; }
     if (Math.random() < .4) { const R = roofs.filter(r => !r.gone && r.y < 10 && Math.abs(r.x - B.pos.x - 18) < 42); if (R.length) { const r = R[Math.floor(Math.random() * R.length)]; return [r.x + rand(-5, 5), r.y, r.z + rand(-3, 1)]; } }
-    routeAt(B.s + rand(8, 48), a); return [a.x, 0, Math.random() < .3 ? (Math.random() < .5 ? -1 : 1) * 35 : a.z + rand(-11, 11)];
+    routeAt(B.s + rand(8, 48), a); return [a.x, 0, MAP !== 'city' && Math.random() < .3 ? (Math.random() < .5 ? -1 : 1) * 35 : a.z + rand(-11, 11)];
   }
 
   draw(cam, frustum, hideMe) {

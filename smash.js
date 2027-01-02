@@ -1,7 +1,7 @@
 // 부서지는 맵: 나무와 가로등은 쓰러지고, 차는 찌그러지거나 터지고, 엄폐물은 조각난다.
 // 맵 모양은 한 덩어리로 그리므로, 부서질 때 그 물건의 꼭짓점만 그 자리에서 움직인다. 그리기 횟수는 늘지 않는다
 import * as THREE from 'three';
-import { things, boxes, renav, forest, CUBE, findPath } from './world.js';
+import { view, things, boxes, renav, forest, CUBE, findPath } from './world.js';
 import * as S from './sound.js';
 const SITES = 2, WARN = 1.3, HIT = 300, BOSS = .06, CALM = 3; // 동시에 무너지는 수, 쓰러지기 전 경고(초), 깔린 기체 피해, 보스 피해(최대 내구도의 몫), 보스가 멈추는 시간
 
@@ -19,7 +19,7 @@ export class Smash {
   reset() {
     this.run.length = 0; this.n = 0; for (const m of this.zones || []) m.visible = false; for (const t of things) {
       t.hp = KIND[t.kind].hp; if (t.big?.up) { for (const q of t.big.mound) { const i = boxes.indexOf(q); if (i >= 0) boxes.splice(i, 1); } t.big.up = false; } if (t.big) { t.by = null; for (const o of t.big.roofs) o.gone = false; } if (!t.dead && !t.st) continue; const gone = t.boxes.length && !boxes.includes(t.boxes[0]); t.dead = false; t.st = 0;
-      if (t.tree) { t.tree.m.copy(t.m0); if (forest) forest.dirty = true; } else for (const r of t.rub ? [...t.parts, t.rub] : t.parts) if (r.p0) { r.pos.array.set(r.p0, r.i * 3); r.col.array.set(r.c0, r.i * 3); this.push(r); }
+      if (t.tree) { t.tree.m.copy(t.m0); if (forest) forest.dirty = true; if (view) view.dirty = true; } else for (const r of t.rub ? [...t.parts, t.rub] : t.parts) if (r.p0) { r.pos.array.set(r.p0, r.i * 3); r.col.array.set(r.c0, r.i * 3); this.push(r); }
       if (gone) { for (const q of t.boxes) boxes.push(q); renav(t); } this.map = true; this.B.dents.hide(t, false);
     } this.dirty = true;
   }
@@ -45,8 +45,11 @@ export class Smash {
   // 깔리는 자리인지: 건물 터와 길 쪽 앞마당
   under(q, p, r) { const f = (p.z - q.z) * q.side; return Math.abs(p.x - q.x) < q.w / 2 + r && f < q.d / 2 + q.reach + r && f > -q.d / 2 - r && p.y < (f > q.d / 2 ? 9 : q.H + 2); }
   // 쓰러질 자리를 바닥에 붉은 줄무늬로 알린다
-  zone(q) {
+  zone(q) { this.ready(); return this.put(q); }
+  ready() {
     if (!this.zones) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(255,70,40,.28)'; x.fillRect(0, 0, 64, 64); x.strokeStyle = 'rgba(255,90,50,.95)'; x.lineWidth = 13; for (let i = -1; i < 3; i++) { x.beginPath(); x.moveTo(i * 64 - 10, 74); x.lineTo(i * 64 + 74, -10); x.stroke(); } const T = new THREE.CanvasTexture(c); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.colorSpace = THREE.SRGBColorSpace; this.zones = [0, 1].map(() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: T, transparent: true, depthWrite: false, fog: false })); m.visible = false; m.renderOrder = 2; this.B.scene.add(m); return m; }); }
+  }
+  put(q) {
     const m = this.zones.find(m => !m.visible); if (!m) return null; const uv = m.geometry.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (i % 2) * q.w / 4, (i >> 1) * q.reach / 4); uv.needsUpdate = true; m.scale.set(q.w, 1, q.reach); m.position.set(q.x, .1, q.z + q.side * (q.d / 2 + q.reach / 2)); m.visible = true; return m;
   }
   // 깔린 상대에게 피해를 준다. 무너뜨린 쪽의 아군은 다치지 않는다
@@ -101,7 +104,7 @@ export class Smash {
     this.run.push(e);
   }
   burn(L, k) { for (const r of L) { const A = r.col.array; for (let i = r.i * 3; i < (r.i + r.n) * 3; i++) A[i] *= k; r.col.addUpdateRange(r.i * 3, r.n * 3); r.col.needsUpdate = true; } }
-  leaves(t, p, n) { const q = t.leaf || LEAF; for (let i = 0; i < n; i++) this.B.fx.add(p.x + rand(-1.6, 1.6), p.y + rand(-1.2, 1.2), p.z + rand(-1.6, 1.6), rand(-3, 3), rand(0, 3), rand(-3, 3), rand(.8, 1.7), .16, .1, q.r, q.g, q.b, 1, 0, 0, 3); }
+  leaves(t, p, n) { if (t.kind === 'lamp') return; const q = t.leaf || LEAF; for (let i = 0; i < n; i++) this.B.fx.add(p.x + rand(-1.6, 1.6), p.y + rand(-1.2, 1.2), p.z + rand(-1.6, 1.6), rand(-3, 3), rand(0, 3), rand(-3, 3), rand(.8, 1.7), .16, .1, q.r, q.g, q.b, 1, 0, 0, 3); }
   update(dt) {
     const B = this.B; if (!things.length) return; if (B.over === false) { for (const m of B.mechs) if (m.alive) this.touch(m.pos, m.cls.r * .85, m.vel.x, m.vel.z, m.boosting || m.dT > 0); const X = B.boss; if (X?.alive && (this.hitT -= dt) <= 0) { this.hitT = .15; const o = this.bp ||= X.pos.clone(); this.touch(X.pos, 5.5, X.pos.x - o.x, X.pos.z - o.z, 1, 1); o.copy(X.pos); } }
     for (const t of things) if (t.st && !t.dead && Math.random() < dt * 2.5 * t.st) this.cloud(t, 1.3, rand(0, t.big.H * .5));
@@ -110,7 +113,7 @@ export class Smash {
   fall(e, dt, g) {
     const t = e.t, end = 1.47; e.w += g * .95 / e.h * Math.sin(Math.max(.12, e.th)) * dt; e.th += e.w * dt; let go = true; if (e.th > end) { e.th = end; if (e.w > .7 && !e.b) { e.w *= -.16; e.b = 1; } else if (e.w > 0) go = false; if (e.b && !e.s) { e.s = 1; const x = t.c.x + e.x * e.h * .6, z = t.c.z + e.z * e.h * .6; this.B.fx.dust(x, t.lo.y, z, 1.5); if (t.leaf || t.tree) this.leaves(t, b.set(x, t.lo.y + 1, z), 10); S.play('st-l', t.c, .5, .8, .05); } }
     Q.setFromAxisAngle(a.set(e.z, 0, -e.x), e.th); const px = (t.foot.x0 + t.foot.x1) / 2, pz = (t.foot.z0 + t.foot.z1) / 2;
-    if (t.tree) { M.makeRotationFromQuaternion(Q).setPosition(px, t.lo.y + .1, pz); t.tree.m.copy(t.m0); t.tree.m.elements[12] -= px; t.tree.m.elements[13] -= t.lo.y; t.tree.m.elements[14] -= pz; t.tree.m.premultiply(M); if (forest) forest.dirty = true; return go; }
+    if (t.tree) { M.makeRotationFromQuaternion(Q).setPosition(px, t.lo.y + .1, pz); t.tree.m.copy(t.m0); t.tree.m.elements[12] -= px; t.tree.m.elements[13] -= t.lo.y; t.tree.m.elements[14] -= pz; t.tree.m.premultiply(M); if (forest) forest.dirty = true; if (view) view.dirty = true; return go; }
     this.move(t, (p, i) => { p.x -= px; p.y -= t.lo.y; p.z -= pz; p.applyQuaternion(Q); p.x += px; p.y = Math.max(t.lo.y + .03 + (i % 5) * .01, p.y + t.lo.y + .12 * Math.sin(e.th)); p.z += pz; }); return go;
   }
   crush(e, dt) { const t = e.t, k = Math.min(1, e.age / .13), y = 1 - .66 * k, w = 1 + .13 * k; this.move(t, (p, i) => { p.y = t.lo.y + (p.y - t.lo.y) * (y + ((i / 3 | 0) % 7) * .012 * k); p.x = t.c.x + (p.x - t.c.x) * w; p.z = t.c.z + (p.z - t.c.z) * w; }); return k < 1; }

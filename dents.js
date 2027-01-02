@@ -16,7 +16,7 @@ export class Dents {
   // 맵을 바꿀 때: 벽과 바닥의 삼각형을 4m 칸으로 나눠 담는다. 총알마다 그 칸만 살핀다
   setMap(root, W, D) {
     this.clear(); W += 24; D += 24; // 맵 끝 너머로 보이는 건물과 절벽까지
-    const L = []; root.traverse(x => { if (x.isMesh && !x.isInstancedMesh && !(x.material.transparent && x.geometry.attributes.position.count < 9)) { x.updateMatrixWorld(true); const t = pack(x.geometry, x.matrixWorld); t.x = x; L.push(t); } });
+    const L = []; root.traverse(x => { if (x.isMesh && !x.userData.skip && !x.isInstancedMesh && !(x.material.transparent && x.geometry.attributes.position.count < 9)) { x.updateMatrixWorld(true); const t = pack(x.geometry, x.matrixWorld); t.x = x; L.push(t); } });
     const T = this.T = new Float32Array(L.reduce((n, t) => n + t.length, 0)); let k = 0; for (const t of L) { T.set(t, k); t.x.userData.dt = k; k += t.length; } this.W = W; this.D = D; const X = this.X = Math.ceil(W / 2), Y = Math.ceil(D / 2), c = this.C = Array.from({ length: X * Y }, () => []);
     for (let i = 0; i < T.length; i += 12) { const q = (v, l, n) => Math.max(0, Math.min(n - 1, Math.floor((v + l) / 4))), e = z => [T[i + z] + Math.min(0, T[i + z + 3], T[i + z + 6]), T[i + z] + Math.max(0, T[i + z + 3], T[i + z + 6])], [x0, x1] = e(0), [z0, z1] = e(2); if (x1 < -W || x0 > W || z1 < -D || z0 > D) continue; for (let b = q(z0, D, Y); b <= q(z1, D, Y); b++) for (let a = q(x0, W, X); a <= q(x1, W, X); a++) c[a + b * X].push(i); }
   }

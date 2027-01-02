@@ -23,7 +23,7 @@ function route(pos, vol) {
   if (g < .015 || pos && (live > 44 && g < .14 || live > 64)) return null; /* 한꺼번에 너무 많으면 멀리 있는 작은 소리부터 거른다 */ const a = ac.createGain(); a.gain.value = pan ? g : g * .707; /* 가운데 소리는 좌우 나누기를 생략하고 크기만 맞춘다 */ if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; a.connect(p).connect(out); } else a.connect(out); return a;
 }
 export function play(n, pos, vol = .7, rate = 1, gap = .03) {
-  if (!ac || !rec[n]) return; const t = ac.currentTime; if (t - (last[n] || 0) < gap) return; const a = route(pos, vol); if (!a) return; last[n] = t;
+  if (cap || !ac || !rec[n]) return; const t = ac.currentTime; if (t - (last[n] || 0) < gap) return; const a = route(pos, vol); if (!a) return; last[n] = t;
   const s = ac.createBufferSource(); s.buffer = rec[n][Math.floor(Math.random() * rec[n].length)]; s.playbackRate.value = rate * (.95 + Math.random() * .1); s.connect(a); go(s);
 }
 // 연사를 멈춘 뒤의 울림: 마지막 총성이 울리던 자리(at초)부터 부드럽게 이어 붙인다
@@ -33,13 +33,23 @@ export function tail(n, pos, vol, at) {
 let live = 0; const go = (s, at = 0) => { live++; s.onended = () => { live--; }; s.start(0, at); };
 // 합성음은 처음 쓸 때 짧은 녹음 세 벌로 구워 두고 다음부터는 그것을 튼다. 전투 중 소리 계산이 크게 줄어 끊기지 않는다
 const baked = {};
-function bake(key, f, d) {
-  const B = baked[key] = []; for (let i = 0; i < 3; i++) { const o = new OfflineAudioContext(1, Math.ceil(ac.sampleRate * d), ac.sampleRate), keep = ac; ac = o; try { f(o.destination, 0); } finally { ac = keep; } o.startRendering().then(b => B.push(b)).catch(() => {}); }
+// 소리 녹음 장치(OfflineAudioContext)는 만드는 것만으로 화면이 잠깐 멈출 수 있어, 여러 소리를 한 장치에 차례로 담아 한 번에 굽는다
+let cap = null;
+function bake(L) {
+  const sr = ac.sampleRate, G = .05; let n = 0; for (const q of L) { baked[q.key] = []; q.at = n; n += 3 * (q.d + G); } const o = new OfflineAudioContext(1, Math.ceil(sr * n), sr), keep = ac; ac = o;
+  try { for (const { f, d, at } of L) for (let i = 0; i < 3; i++) { const t = at + i * (d + G), g = o.createGain(); g.gain.setValueAtTime(1, t); g.gain.setValueAtTime(0, t + d); g.connect(o.destination); f(g, t); } } finally { ac = keep; }
+  return o.startRendering().then(b => { const D = b.getChannelData(0); for (const { key, d, at } of L) for (let i = 0; i < 3; i++) { const s = Math.round((at + i * (d + G)) * sr), c = keep.createBuffer(1, Math.ceil(d * sr), sr); c.getChannelData(0).set(D.subarray(s, s + c.length)); baked[key].push(c); } }).catch(() => {});
+}
+// 전투에서 나는 합성음을 출격 전에 모두 굽는다
+export function prebake() {
+  if (!ac || cap) return; cap = []; const im = imp, h = hc, Z = { x: listener.x, z: listener.z };
+  try { for (const f of [land, clang, burst, whoosh, crash, dronePop, heavyShot]) f(Z); weld(Z, 1); wrench(Z, 1); killSound(); alarm(); fixed(); podReady(); for (const k of ['cannon', 'rail', 'rocket', 'missile', 'mg', 'mc', 'shotgun']) shotBody(k); for (let k = 0; k < 5; k++) { imp = -1; impact(k / 4); } for (let w = 3; w <= 12; w++) stomp(w / 4); for (let n = 2; n <= 10; n++) streak(n); for (const k of ['unlock', 'eject', 'clack', 'lock', 'bolt', 'ready']) mech(k); mech('bolt', .7, 1.25); for (const c of [true, false]) { hc = -1; hitConfirm(c, 50); } } catch (e) { console.warn(e); }
+  const L = [...new Map(cap.filter(q => !baked[q.key]).map(q => [q.key, q])).values()]; cap = null; imp = im; hc = h; for (let i = 0; i < L.length; i += 6) bake(L.slice(i, i + 6));
 }
 function blip(pos, vol, f, key, d = .5) {
-  if (!ac) return; const B = key && baked[key], a = route(pos, vol); if (!a) return;
+  if (!ac) return; if (cap) { if (key) cap.push({ key, f, d }); return; } const B = key && baked[key], a = route(pos, vol); if (!a) return;
   if (B?.length) { const s = ac.createBufferSource(); s.buffer = B[Math.floor(Math.random() * B.length)]; s.connect(a); go(s); return; }
-  f(a, ac.currentTime); if (key && !B) bake(key, f, d);
+  f(a, ac.currentTime); if (key && !B) bake([{ key, f, d }]);
 }
 const env = (a, t, v, d) => { const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); g.connect(a); return g; };
 const nz = (g, t, d, type, f, q = 1, rate = 1) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise; s.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(g); s.start(t, Math.random()); s.stop(t + d); return b; };
@@ -57,7 +67,7 @@ export const shotBody = k => blip(null, k === 'rail' ? .5 : .85, (a, t) => {
 }, 'body' + k, k === 'cannon' ? 1.1 : .6);
 // 맞은 충격: 장갑이 울리는 소리와 낮은 울림
 let imp = 0; export const impact = (k, side = 0) => { if (!ac || ac.currentTime - imp < .05) return; imp = ac.currentTime; blip({ x: listener.x + (side * Math.cos(listener.yaw)) * 3, z: listener.z - side * Math.sin(listener.yaw) * 3 }, .35 + k * .55, (a, t) => { osc(env(a, t, 1.1, .16 + k * .2), t, .16 + k * .2, 'sine', 125, 28); nz(env(a, t, .8, .09), t, .09, 'lowpass', 1500); for (const f of [233, 611, 987]) osc(env(a, t, .16 * k + .04, .3), t, .3, 'triangle', f * (.93 + Math.random() * .14), f * .9); if (k > .6) nz(env(a, t + .06, .3, .5), t + .06, .5, 'lowpass', 420); }, 'imp' + Math.round(k * 4), .75); };
-export const stomp = w => blip(null, Math.min(.8, .3 * w), (a, t) => { osc(env(a, t, 1.1, .16 + w * .07), t, .16 + w * .07, 'sine', 88, 26); nz(env(a, t, .35, .06), t, .06, 'lowpass', 900); nz(env(a, t + .05, .1, .1), t + .05, .1, 'bandpass', 1500, 2); }, 'stomp' + Math.round(w * 10), 0.5);
+export const stomp = w => blip(null, Math.min(.8, .3 * w), (a, t) => { osc(env(a, t, 1.1, .16 + w * .07), t, .16 + w * .07, 'sine', 88, 26); nz(env(a, t, .35, .06), t, .06, 'lowpass', 900); nz(env(a, t + .05, .1, .1), t + .05, .1, 'bandpass', 1500, 2); }, 'stomp' + Math.round(w * 4), 0.5);
 let hc = 0; export const hitConfirm = (crit, amt) => { if (!ac || ac.currentTime - hc < (amt >= 30 ? .04 : .07)) return; hc = ac.currentTime; if (amt >= 60) play('hit-h', null, crit ? .9 : .8, crit ? .92 : 1, 0); else if (amt >= 30) play('hit-h', null, .6, 1.12, 0); else if (crit) play('hit-x', null, .62, 1, 0); else play('hit', null, .4 + Math.min(.12, amt / 200), 1, 0); };
 // 멀리서도 들리는, 기체에 총알이 박히는 소리
 export const thud = (pos, v = .3) => play('hit', pos, v, .92, .05);
@@ -134,3 +144,5 @@ export const heavyShot = pos => { play('g-boombig', pos, .7, .82, .02); play('g-
 }, 'heavy', 1.85); };
 // 미사일이 다시 채워졌을 때: 발사관에 탄이 물리는 짧은 쇳소리 두 번
 export const podReady = () => blip(null, .5, (a, t) => { for (const [q, f] of [[0, 900], [.11, 1350]]) { nz(env(a, t + q, .9, .06), t + q, .06, 'bandpass', f, 1.4); osc(env(a, t + q, .7, .1), t + q, .1, 'sine', 180, 60); for (const h of [.4, .7]) osc(env(a, t + q, .22, .14), t + q, .14, 'triangle', f * h, f * h * .94); } }, 'pod', 0.3);
+
+export const bakedKeys = () => Object.entries(baked).map(([k, v]) => k + ':' + v.length);

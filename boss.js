@@ -10,9 +10,11 @@ import * as S from './sound.js';
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), u = V(), v = V(), n = V(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 const HIP = [[4.6, 4.6], [-4.6, 4.6], [4.6, -4.6], [-4.6, -4.6]], REST = [[7.9, 7.6], [-7.9, 7.6], [7.9, -7.6], [-7.9, -7.6]], TH = 9.6, SH = 13.4, BODY = 15.2;
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
-const LEN = []; { let s = 0; ROUTE.forEach((p, i) => { if (i) s += Math.hypot(p[0] - ROUTE[i - 1][0], p[1] - ROUTE[i - 1][1]); LEN.push(s); }); }
-export const TOTAL = LEN[LEN.length - 1];
-export function routeAt(s, o) { s = clamp(s, 0, TOTAL); let i = 1; while (i < LEN.length - 1 && LEN[i] < s) i++; const t = (s - LEN[i - 1]) / (LEN[i] - LEN[i - 1]), p = ROUTE[i - 1], q = ROUTE[i]; return o.set(p[0] + (q[0] - p[0]) * t, 0, p[1] + (q[1] - p[1]) * t); }
+let R = ROUTE, LEN = []; export let TOTAL = 0;
+// 맵에 맞춰 길을 바꾼다: 가로(kx)와 세로(kz) 배율
+export function setRoute(kx = 1, kz = 1) { R = ROUTE.map(([x, z]) => [x * kx, z * kz]); LEN = []; let s = 0; R.forEach((p, i) => { if (i) s += Math.hypot(p[0] - R[i - 1][0], p[1] - R[i - 1][1]); LEN.push(s); }); TOTAL = s; }
+setRoute();
+export function routeAt(s, o) { s = clamp(s, 0, TOTAL); let i = 1; while (i < LEN.length - 1 && LEN[i] < s) i++; const t = (s - LEN[i - 1]) / (LEN[i] - LEN[i - 1]), p = R[i - 1], q = R[i]; return o.set(p[0] + (q[0] - p[0]) * t, 0, p[1] + (q[1] - p[1]) * t); }
 
 const MA = col('#6d7274', 1.25), SU = col('#90908a', 1.25), GU = col('#4b5055', 1.2), DA = col('#25282c', 1.2), ST = col('#a0a6aa', 1.3), HAZ = col('#c79a3a', 1.3), EYE = col('#ff5a2a', 6), CORE = col('#6fe8ff', 6);
 function parts() {
