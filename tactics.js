@@ -1,6 +1,6 @@
 // AI 전술. 편마다 작전을 하나 고르고 기체마다 역할을 나눈다: 정면, 좌우 우회(뒤치기), 엄호, 치고 빠지기
 import * as THREE from 'three';
-import { W, D, sees, cellPos, nearCell } from './world.js';
+import { MAP, W, D, sees, cellPos, nearCell } from './world.js';
 const V = () => new THREE.Vector3(), a = V(), b = V(), rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x));
 // 작전: 우회 인원을 [한쪽, 반대쪽]으로. 정면 돌파 / 한쪽 우회 / 양쪽 협공
 const PLANS = [[0, 0], [1, 0], [2, 0], [1, 1], [1, 1]];
@@ -28,8 +28,8 @@ export class Tactics {
   }
   // 바깥 길로 돌아 적의 등 뒤로 간다
   flank(m, s) {
-    const E = this.cen[1 - m.team], x = this.B.boss?.alive ? Math.sign(E.x - m.pos.x) || 1 : m.team ? -1 : 1, z = s * (D - 9), at = (x, z) => cellPos(nearCell(clamp(x, -W + 7, W - 7), clamp(z, -D + 6, D - 6), 0), V());
-    m.ai.role = 'flank'; m.ai.way = [at((m.pos.x + E.x) / 2, z), at(E.x + x * 20, z * .75)]; m.ai.wayT = 24; m.ai.prey = null; m.ai.preyT = 0; m.ai.path = null;
+    const E = this.cen[1 - m.team], x = this.B.boss?.alive ? Math.sign(E.x - m.pos.x) || 1 : m.team ? -1 : 1, z = s * (MAP === 'city' ? 105 : D - 9), at = (x, z) => cellPos(nearCell(clamp(x, -W + 7, W - 7), clamp(z, -D + 6, D - 6), 0), V());
+    m.ai.role = 'flank'; m.ai.way = [at((m.pos.x + E.x) / 2, z), at(E.x + x * 20, z * .75)]; m.ai.wayT = MAP === 'city' ? 45 : 24; m.ai.prey = null; m.ai.preyT = 0; m.ai.path = null;
   }
   step(m, dt) {
     const A = m.ai; A.hit = (A.hit || 0) - dt; if (A.hp0 > m.hp + .5) A.hit = 1.6; A.hp0 = m.hp;

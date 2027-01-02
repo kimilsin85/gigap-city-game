@@ -21,6 +21,7 @@ import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), d = V(), e = V(), UP = new THREE.Vector3(0, 1, 0);
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
+const CITYX = 250; // 뉴욕 도심 팀전에서 출격하는 곳(가운데에서 m)
 const OVERS = new Set(['heron', 'turtle', 'proxy']), SEP = { x: 0, z: 0 };
 const NAMES = ['까치', '번개', '돌쇠', '보라매', '여울', '한울', '솔개', '가온', '마루', '두루', '바우', '미르', '새벽', '단비', '노을', '하랑', '강철', '벼락', '도담', '아라', '해일', '송골', '무쇠', '이든', '산들', '너울', '차돌', '회오리', '별똥', '우레', '온새', '칼바람'];
 const LV = [ // 난이도: 조준 오차, 회전 속도, 반응 시간, 피해 배율
@@ -55,7 +56,7 @@ export class Battle {
   }
   spawn(m) {
     if (m.dro) m.dro.alive = false; Nest.reset(m); m.dr = m.dn = m.last = m.dents = null; let cl = CLASSES[m.next]; const Z = m.mod?.size || 1; if (m.mod) cl = { ...cl, hp: Math.round(cl.hp * m.mod.hp), r: cl.r * Z, h: cl.h * Z, eye: cl.eye * Z, name: m.mod.name || cl.name }; m.cls = cl; const s = m.team ? 1 : -1, n = m.slot; m.rig = new Rig(cl); m.rig.root.scale.setScalar(Z);
-    m.pos.set(s * (73 + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
+    m.pos.set(s * ((MAP === 'city' ? CITYX : 73) + Math.floor(n / 8) * 4 - 2), 0, (n % 8 - 3.5) * 5 * (n % 16 > 7 ? .9 : 1)); if (MAP === 'city' && !this.wave && !this.boss && !this.range) cellPos(nearCell(m.pos.x, m.pos.z, 0), m.pos); /* 큰길 양쪽에서 나온다. 차와 방호벽은 피한다 */ m.vel.set(0, 0, 0); m.yaw = m.team ? Math.PI / 2 : -Math.PI / 2; m.pitch = 0;
     if (this.range) this.range.spawn(m); else if (this.wave) this.wave.spawn(m); else if (this.boss) this.bossSpawn(m);
     Object.assign(m, { hp: cl.hp, alive: true, ground: true, boost: cl.boostMax, boostWait: 0, boosting: false, landT: 0, shield: false, gd: 0, zoom: false, ammo: cl.main.mag, reT: 0, fireT: 0, subT: 2, subQ: 0, subW: 0, safe: 2.5, hurt: 0, spot: 0, ram: 0, shake: 0, heal: 0, lock: 0, lockT: null, flame: 0, haste: 0, still: 0, siege: false, sg: 0, rc: 0, rq: 0, rn: 0, subW0: 0, podO: 0, kT: 0, belt: cl.siege?.mag || 0, mark: 0, fixT: null, fixW: 0, chg: 0, pow: 0, dT: 0, dW: 0, lit: 0 }); this.range?.after(m);
     m.ai.path = null; m.ai.tgt = null; m.ai.way = null; m.ai.back = m.ai.rear = m.ai.eng = 0; m.ai.hp0 = m.hp; if (OVERS.has(cl.id)) m.ai.role = 'over'; else if (m.ai.role === 'over' || m.ai.role === 'flank') m.ai.role = 'front';
