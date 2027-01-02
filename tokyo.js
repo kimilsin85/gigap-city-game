@@ -1,4 +1,4 @@
-// 도쿄 노을: 붉은 철탑 다리 밑 광장, 고가 철길과 옥상 테라스, 남쪽 골목. 간판 글자는 모두 업종 이름으로 새로 만들었다
+// 도쿄 노을: 가상의 신호탑 밑 광장, 고가 철길과 옥상 테라스, 남쪽 골목. 간판 글자는 모두 업종 이름으로 새로 만들었다
 import * as THREE from 'three';
 import { col, tint } from './geo.js';
 import { signs } from './gangnam.js';
@@ -6,7 +6,7 @@ import { echo, gate } from './wide.js';
 
 export const JP = {
   font: '"Dela Gothic One","Black Han Sans",sans-serif',
-  pick: [['芝公園 →', '#1f4e8c', '#f4f6f2'], ['高架下 ↑', '#1f4e8c', '#f4f6f2'], ['駅 入口', '#f3f1e8', '#2a8f4c'], ['止まれ', '#b3261e', '#ffffff']],
+  pick: [['公園 →', '#1f4e8c', '#f4f6f2'], ['高架下 ↑', '#1f4e8c', '#f4f6f2'], ['駅 入口', '#f3f1e8', '#2a8f4c'], ['止まれ', '#b3261e', '#ffffff']],
   long: ['ラーメン', '寿司', '居酒屋', '喫茶店', '薬局', '本屋', '焼肉', '牛丼', '弁当', '写真館', '花屋', '電器', '時計', '文具', '古着', '歯科', '眼科 3階', '餃子', '天ぷら', 'うどん', 'そば', 'カレー', 'たこ焼き', '美容室', '質屋', '洋食', 'パン', '和菓子'],
   tall: ['カラオケ', '居酒屋', '焼鳥', '麻雀', '漫画喫茶', '占い', '寿司', 'ラーメン', '英会話', '予備校', '内科', '整骨院', '空室あり', '古本', '銭湯', '焼肉'],
   screen: ['新年', 'セール', '旅行', '公演', '開店', '', '運動'], warn: ['避難', 'して', '下さい'],
@@ -32,21 +32,25 @@ export function tokyo(h) {
     for (const z of [z0 + .1, z1 - .1]) bar(B.prop, V(x0, .06, z), V(x1, y1 + .06, z), .14, col('#c79a3a'));
   };
 
-  /* 붉은 철탑: 네 다리 사이로 길이 지나간다 */
-  const PR = [[0, 25], [14, 21.4], [28, 17.4], [42, 13.8], [58, 10.4], [72, 8.2], [95, 6], [118, 4.3], [140, 2.9], [160, 1.5], [196, .25]], rad = y => { let i = 1; while (i < PR.length - 1 && PR[i][0] < y) i++; const [a, p] = PR[i - 1], [b, q] = PR[i]; return p + (q - p) * (y - a) / (b - a); };
-  const paint = y => y < 34 ? RED : y < 52 ? WHT : y < 72 ? RED : y < 95 ? WHT : y < 118 ? RED : y < 140 ? WHT : y < 160 ? RED : WHT;
+  /* 신호탑: 이 게임만의 가상 건축물. 굽은 네 기둥 위에 배 모양 갑판, 그 위로 높이가 다른 두 판 탑이 나란히 솟는다 */
+  const PR = [[0, 25], [14, 21.4], [28, 17.4], [42, 12.4], [52, 9.2]], rad = y => { let i = 1; while (i < PR.length - 1 && PR[i][0] < y) i++; const [a, p] = PR[i - 1], [b, q] = PR[i]; return p + (q - p) * (y - a) / (b - a); };
+  const GUN = col('#4a4f57'), GUN2 = col('#31353c'), EDGE = col('#8b8f92'), TEAL = col('#3fe0c0', 2.6), AMB = col('#ffb04a', 3.2);
+  // 네 점씩의 단면을 이어 매끈한 기둥을 만든다. ring(k)는 단면의 네 모서리
+  const skin = (b, R, c) => { for (let i = 0; i < R.length - 1; i++) for (let j = 0, n = R[0].length; j < n; j++) { const e = (j + 1) % n; b.face([R[i][j], R[i][e], R[i + 1][e], R[i + 1][j]], j % 2 ? c : tint(c, .84)); } };
   mir(sx => mir(sz => {
     solid(sx * 25, sz * 25, 8, 8, 2.4); B.wall.box(8.4, 2.4, 8.4, CON, { x: sx * 25, y: 1.2, z: sz * 25, c: .3 });
     for (let i = 0; i < 4; i++) { const y = i * 7 + (i ? 0 : 2.4), r = rad(i * 7 + 3.5); solid(sx * r, sz * r, 5.6 - i * .5, 5.6 - i * .5, 7 * (i + 1) - y, y); }
-    const N = 7, c = (i, a, b) => { const y = 2.2 + i * 40 / N, r = rad(y), w = 2.7 - i * .2; return V(sx * r + a * w, y, sz * r + b * w); }, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-    for (let i = 0; i < N; i++) { const k = paint(i * 6); for (let j = 0; j < 4; j++) { const [a, b] = Q[j], [e, f] = Q[(j + 1) % 4]; bar(B.prop, c(i, a, b), c(i + 1, a, b), .74, k); bar(B.prop, c(i, a, b), c(i + 1, e, f), .3, k); bar(B.trim, c(i, e, f), c(i + 1, a, b), .3, k); bar(B.trim, c(i + 1, a, b), c(i + 1, e, f), .36, k); } }
+    const f = sx * sz, at = (y, u, v) => { const r = rad(y); return V(sx * (r + (u + v) * .7071), y, sz * (r + (u - v) * .7071)); }, R = [], Y = [2.2, 6, 10.5, 15, 20, 25, 30, 35, 40, 45, 50]; // u: 바깥쪽, v: 옆
+    for (const y of Y) { const k = y / 50, w = 2.5 - k * .5, d = 3 - 1.1 * k, c = w * .5; const P = [at(y, d, -c), at(y, d, c), at(y, d * .3, w), at(y, -d * .8, c), at(y, -d * .8, -c), at(y, d * .3, -w)]; R.push(f > 0 ? P : P.reverse()); } skin(B.prop, R, GUN);
+    for (let i = 1; i < Y.length - 1; i += 2) for (const [u, v] of [[2.9 - i * .1, 0], [-2.2, 0]]) bar(B.glow, at(Y[i], u, v), at(Y[i + 1], u - .1, v), .22, u > 0 ? TEAL : AMB); // 기둥의 빛 줄
+    for (const y of [10.5, 25, 40]) { const k = y / 50, w = 2.75 - k * .5, d = 3.25 - 1.1 * k, q = [[d, -w * .5], [d, w * .5], [d * .3, w], [-d * .8, w * .5], [-d * .8, -w * .5], [d * .3, -w]]; q.forEach(([u, v], j) => { const [e, g] = q[(j + 1) % 6]; bar(B.trim, at(y, u, v), at(y, e, g), .5, EDGE); }); }
   }));
-  // 다리 사이 아치
-  for (const s of [-1, 1]) for (const ax of [0, 1]) { const P = (x, y, o) => ax ? V(s * (rad(y) + o), y, x) : V(x, y, s * (rad(y) + o)); let p0, q0; for (let i = 0; i <= 14; i++) { const t = i / 14 * 2 - 1, x = t * 17.6, y = 16 + 17 * Math.sqrt(Math.max(0, 1 - t * t * .97)), p = P(x, y, 0), q = P(x * 1.02, Math.min(37, y + 4), 0); if (p0) { bar(B.prop, p0, p, .6, RED); bar(B.prop, q0, q, .4, RED); bar(B.prop, i % 2 ? p0 : q0, i % 2 ? q : p, .26, RED); } p0 = p; q0 = q; } }
-  // 윗부분
-  const LV = [42, 50, 58, 65, 72, 82, 89, 96, 103, 110, 118, 129, 140, 150, 160]; for (let i = 0; i < LV.length - 1; i++) { const y = LV[i], z = LV[i + 1], r = rad(y), q = rad(z), k = paint(y), w = .95 - i * .045, Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let j = 0; j < 4; j++) { const [a, b] = Q[j], [e, f] = Q[(j + 1) % 4]; bar(B.far, V(a * r, y, b * r), V(a * q, z, b * q), w, k); bar(B.far, V(a * r, y, b * r), V(e * q, z, f * q), w * .42, k); bar(B.far, V(e * r, y, f * r), V(a * q, z, b * q), w * .42, k); bar(B.far, V(a * q, z, b * q), V(e * q, z, f * q), w * .5, k); } }
-  B.far.box(25.5, .9, 25.5, tint(RED, .7), { y: 42, c: .1 }); for (let i = -3; i <= 3; i++) { B.far.box(27, 1, .5, RED, { y: 41.3, z: i * 4, c: 0 }).box(.5, 1, 27, RED, { y: 41.2, x: i * 4, c: 0 }); } for (const [y, a, H] of [[74, 22, 7], [120, 11.5, 4]]) { B.far.box(a, H, a, WHT, { y: y + H / 2, c: 1 }); B.far.box(a + 1.2, .8, a + 1.2, RED, { y, c: .3 }).box(a + .8, .7, a + .8, RED, { y: y + H, c: .3 }); for (const f of [.3, .68]) B.far.box(a + .1, H * .22, a + .1, col('#3a3436'), { y: y + H * f, c: .8 }); B.glow.box(a + .14, .22, a + .14, LAMP, { y: y + H * .12, c: 0 }); }
-  bar(B.far, V(0, 158, 0), V(0, 178, 0), 1.5, WHT); bar(B.far, V(0, 178, 0), V(0, 196, 0), .8, RED); B.glow.box(.9, .9, .9, col('#ff4a2a', 8), { y: 196.4, c: 0 });
+  // 배 모양 갑판: 길을 가로질러 길게 뻗은 육각형을 층층이 쌓는다
+  const hex = (y, x, z, t) => [V(-x, y, -z), V(0, y, -t), V(x, y, -z), V(x, y, z), V(0, y, t), V(-x, y, z)], hull = (L, c) => { const R = L.map(([y, x, z, t]) => hex(y, x, z, t)).map(r => r.reverse()); skin(B.far, R, c); const lid = (r, up) => { const q = [[0, 1, 2, 3], [0, 3, 4, 5]]; for (const k of q) B.far.face((up ? k : [...k].reverse()).map(i => r[i]), up ? c : tint(c, 1.5)); }; lid(R[0], false); lid(R[R.length - 1], true); }, rim = (b, y, x, z, t, w, c) => { const P = hex(y, x, z, t); P.forEach((p, i) => bar(b, p, P[(i + 1) % 6], w, c)); };
+  hull([[47, 11.5, 13, 24], [50, 14, 15, 31]], GUN); hull([[50, 12.6, 14, 28], [55, 12.6, 14, 28]], GUN2); hull([[55, 14.4, 15.6, 33], [57, 13.4, 14.6, 30]], GUN); rim(B.glow, 50.3, 14, 15, 31, .35, TEAL); rim(B.glow, 53, 12.75, 14.15, 28.2, .6, LAMP); rim(B.glow, 46.9, 8, 9, 17, .3, AMB); for (let i = -3; i <= 3; i++) bar(B.glow, V(-5, 46.9, i * 4.2), V(5, 46.9, i * 4.2), .22, i % 2 ? TEAL : AMB);
+  // 높이가 다른 두 판 탑: 나란히 서서 꼭대기가 비스듬히 잘렸다
+  const slabT = (z, H, w, c) => { const R = [[57, 5.4], [90, 4.6], [H - 16, 3.6]].map(([y, d]) => [V(-d, y, z - w), V(d, y, z - w), V(d, y, z + w), V(-d, y, z + w)].reverse()), q = z > 0 ? 1 : -1, d = 3.2; R.push([V(-d, z * q > 0 ? H - 9 * (q > 0 ? 1 : 0) : H, z - w), V(d, H - 9 * (q > 0 ? 1 : 0), z - w), V(d, H - 9 * (q > 0 ? 0 : 1), z + w), V(-d, H - 9 * (q > 0 ? 0 : 1), z + w)].reverse()); skin(B.far, R, c); B.far.face(R[3], tint(c, 1.3)); for (const s of [-1, 1]) { bar(B.glow, V(s * 5.3, 60, z), V(s * 4.55, 90, z), .5, TEAL); bar(B.glow, V(s * 4.55, 92, z), V(s * 3.55, H - 18, z), .4, TEAL); } for (let y = 64; y < H - 18; y += 8) for (const s of [-1, 1]) B.far.box(.5, .5, w * 2 + .5, EDGE, { x: s * (5.5 - (y - 57) * .025), y, z, c: 0 }); B.glow.box(.9, .9, .9, col('#ff4a2a', 8), { y: H + .5, z: z + q * (w - .5), c: 0 }); };
+  slabT(-10, 158, 3.4, GUN); slabT(9.5, 118, 4.4, col('#5b5f66')); for (const y of [72, 88, 103]) { B.far.box(4.4, 2.6, 17, GUN2, { y, z: -.4, c: .2 }); B.glow.box(4.5, .5, 12, LAMP, { y, z: -.9, c: 0 }); }
   // 다리 밑 단: 올라서서 길을 내려다본다
   mir(s => {
     const z = (a, b) => s > 0 ? [a, b] : [-b, -a]; wall(-9, 9, ...z(15.4, 27), 0, 3.4, col('#b9b0a3')); boxes[boxes.length - 1].floor = 1;
@@ -124,7 +128,7 @@ export function tokyo(h) {
   gate('tokyo', B, solid, col);
 
   echo(h, 48, undefined, (x, z) => Math.abs(x) < 31.5 && Math.abs(z) < 30.8);
-  // 철탑이 없는 바깥 띠 가운데: 벚나무 공원
+  // 신호탑이 없는 바깥 띠 가운데: 벚나무 공원
   for (const s of [-1, 1]) { for (const [x, z, k] of [[-24, 72, 1.3], [-12, 78, 1.1], [4, 70, 1.2], [16, 80, 1.3], [26, 72, 1], [-27, 84, 1], [27, 84.5, 1]]) cherry(x * s, z * s, k); for (const [x, z, r] of [[-18, 82, 0], [10, 75, 1], [-4, 82, 0], [20, 74, 0], [-16, 72, 1]]) barrier(x * s, z * s, r); vend(-2 * s, 76 * s, 1, 3); bus(8 * s, 91 * s); for (const x of [-20, -7, 7, 20]) B.prop.box(3, .5, .8, CON, { x: x * s, y: .3, z: 86 * s, c: .06 }); }
   /* 바깥 거리와 도심 */
   for (const s of [-1, 1]) for (let x = -W - 6; x < W + 6;) { const w = 13 + rnd() * 12, g = rnd() < .35, H = 12.8 + Math.floor(rnd() * 6) * 3.2; tower(g ? B.glassO : B.out, x + w / 2, s * (D + 11), w, 16, H, col(g ? '#c4bfc4' : PC[Math.floor(rnd() * 6)]), 1); x += w + (rnd() < .3 ? 5 : .5); }

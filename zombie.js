@@ -1,4 +1,4 @@
-// 생존 전용 괴물 '바이퍼': 뱀처럼 기어 오는 생물 떼(모습은 viper.js). 몸을 세우고 낫 팔로 내리찍는다
+// 생존 전용 괴물 '흑지네': 많은 다리로 기어 오는 거대 지네 떼(모습은 viper.js). 몸을 세우고 낫 팔로 내리찍는다
 import * as THREE from 'three';
 import { body, arm, skins, HIP, SH } from './viper.js';
 import { W, D, groundAt, pushOut, ray, sees, findPath, cellPos, nearCell } from './world.js';
@@ -15,7 +15,7 @@ const DEAD = 1.5, POOL = ZMAX + 24;
 
 export class Horde {
   constructor(B, mat) {
-    this.B = B; this.L = []; this.gone = []; this.dn = 0; this.n = 0; this.turn = 0; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '바이퍼' };
+    this.B = B; this.L = []; this.gone = []; this.dn = 0; this.n = 0; this.turn = 0; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '흑지네' };
     this.skin = skins(); this.mesh = [body(), arm(1), arm(-1), body(true)].map((g, i) => { const B0 = !(i % 3); const o = new THREE.InstancedMesh(g, B0 ? this.skin.body : this.skin.arm, POOL); o.count = 0; o.frustumCulled = false; o.castShadow = B0; if (B0) { o.customDepthMaterial = this.skin.depth; for (const k of ['aA', 'aB']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(POOL * 3), 3); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } } B.scene.add(o); return o; });
     this.goo = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 12, 9), new THREE.MeshStandardMaterial({ color: '#6fd400', emissive: '#3f9a00', emissiveIntensity: .8, roughness: .15 }), SPIT.max); this.goo.count = 0; this.goo.frustumCulled = false; B.scene.add(this.goo); this.G = []; this.gT = 0;
   }
@@ -28,8 +28,8 @@ export class Horde {
     for (let i = 0; i < ZPACK && this.L.length < ZMAX; i++) { const q = V(); cellPos(nearCell(clamp(p.x + rand(-7, 7), -W + 4, W - 4), clamp(p.z + rand(-7, 7), -D + 4, D - 4), 0), q); if (!sees(c.copy(p).setY(p.y + 1.3), a.copy(q).setY(q.y + 1.3))) q.copy(p); q.x += rand(-.9, .9); q.z += rand(-.9, .9); this.add(q, ++this.n % 20 === 0 ? 2 : this.n % 4 === 0 ? 1 : 0); }
   }
   add(p, k) {
-    const K = KIND[k], o = drone(this.own, p, { hp: K.hp }), z = K.z * rand(.93, 1.08); Object.assign(o, { mob: true, zom: this, K, z, name: '바이퍼', up: 0, ph: rand(0, 6), at: -1, cd: rand(.2, .8), sp0: rand(1.5, 4.5), sa: -1, wob: rand(0, 6), sp: K.sp * rand(.85, 1.15), re: rand(0, 1), path: null, yaw: rand(0, 6) });
-    o.cls = { ...o.cls, id: 'scrap', name: '바이퍼', r: 1.1 * z, h: 3.7 * z }; this.L.push(o); this.B.drones.push(o); this.B.fx.dust(p.x, p.y, p.z, 1.2);
+    const K = KIND[k], o = drone(this.own, p, { hp: K.hp }), z = K.z * rand(.93, 1.08); Object.assign(o, { mob: true, zom: this, K, z, name: '흑지네', up: 0, ph: rand(0, 6), at: -1, cd: rand(.2, .8), sp0: rand(1.5, 4.5), sa: -1, wob: rand(0, 6), sp: K.sp * rand(.85, 1.15), re: rand(0, 1), path: null, yaw: rand(0, 6) });
+    o.cls = { ...o.cls, id: 'scrap', name: '흑지네', r: 1.1 * z, h: 3.1 * z }; this.L.push(o); this.B.drones.push(o); this.B.fx.dust(p.x, p.y, p.z, 1.2);
   }
   // 쓰러질 때: 불꽃 대신 살점과 독 피. 한꺼번에 많이 쓰러져도 가볍게
   die(o) {
@@ -59,7 +59,7 @@ export class Horde {
   bite(o, m, x, z) { const B = this.B; a.set(m.pos.x - x * m.cls.r, m.pos.y + 2.2, m.pos.z - z * m.cls.r); B.hurt(m, m.bot ? o.K.bot : o.K.dmg, o, a, 'splash'); B.fx.spark(a.x, a.y, a.z, UP, 5, 1); S.play('hit-h', m.me ? null : o.pos, m.me ? .5 : .4, .85, .07); if (o.K === KIND[2]) { m.kx = x * 9; m.kz = z * 9; if (!m.bot) m.kD = m.kT = .15; } }
   // 날아가는 동안 움직이면 피할 수 있게, 뱉는 순간 있던 자리로 던진다
   spit(o, T) {
-    const B = this.B, Z = o.z, p = V().set(o.pos.x - Math.sin(o.yaw) * 1.7 * Z, o.pos.y + 2.5 * Z, o.pos.z - Math.cos(o.yaw) * 1.7 * Z); if (this.G.length >= SPIT.max) return; B.center(T, a); const x = a.x + rand(-.8, .8) - p.x, z = a.z + rand(-.8, .8) - p.z, t = Math.max(.25, Math.hypot(x, z) / SPIT.v);
+    const B = this.B, Z = o.z, p = V().set(o.pos.x - Math.sin(o.yaw) * 1.7 * Z, o.pos.y + 2.1 * Z, o.pos.z - Math.cos(o.yaw) * 1.7 * Z); if (this.G.length >= SPIT.max) return; B.center(T, a); const x = a.x + rand(-.8, .8) - p.x, z = a.z + rand(-.8, .8) - p.z, t = Math.max(.25, Math.hypot(x, z) / SPIT.v);
     this.G.push({ p, v: V().set(x / t, (a.y - p.y) / t + SPIT.g * t / 2, z / t), o, t: 3, z: Z, s: 0 }); S.play('st-l', o.pos, .45, 1.5, .08); S.whoosh(o.pos); for (let i = 0; i < 4; i++) B.fx.add(p.x, p.y, p.z, rand(-3, 3), rand(0, 4), rand(-3, 3), .35, .16, .04, .5, 1.2, .05, .9, 1, 0, 1, 14);
   }
   globs(dt) {
