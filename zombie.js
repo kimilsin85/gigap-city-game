@@ -7,7 +7,7 @@ import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), c = V(), s3 = V(), M = new THREE.Matrix4(), Q = new THREE.Matrix4(), T4 = new THREE.Matrix4(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), ZERO = V();
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
-export const ZMAX = 40, ZEVERY = 9, ZPACK = 14, ZDROP = 10; // 한꺼번에 있는 수, 나오는 간격(초), 한 번에 나오는 수, 몇 마리마다 아이템 하나
+export const ZMAX = 40, ZPACK = 14, ZDROP = 10; // 그릴 수 있는 최대 수, 한 번에 나오는 수, 몇 마리마다 아이템 하나
 const KIND = [{ hp: 60, z: 1, sp: 10, dmg: 11, bot: 2.5, spit: 9 }, { hp: 42, z: .9, sp: 16, dmg: 8, bot: 2, spit: 7 }, { hp: 260, z: 1.65, sp: 7.5, dmg: 28, bot: 6, spit: 20 }]; // 보통, 달리는 놈, 덩치
 const SPIT = { near: 11, far: 38, v: 30, g: 16, r: 2.6, max: 14, gap: .25 }; // 독 액체: 쏘는 거리(m), 나는 속도, 처지는 정도, 튀는 반경, 한꺼번에 나는 수, 떼 전체의 발사 간격(초)
 const DEAD = 1.5, POOL = ZMAX + 24;
@@ -15,7 +15,7 @@ const DEAD = 1.5, POOL = ZMAX + 24;
 
 export class Horde {
   constructor(B, mat) {
-    this.B = B; this.t = 9; this.L = []; this.gone = []; this.dn = 0; this.n = 0; this.turn = 0; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '바이퍼' };
+    this.B = B; this.L = []; this.gone = []; this.dn = 0; this.n = 0; this.turn = 0; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '바이퍼' };
     this.skin = skins(); this.mesh = [body(), arm(1), arm(-1), body(true)].map((g, i) => { const B0 = !(i % 3); const o = new THREE.InstancedMesh(g, B0 ? this.skin.body : this.skin.arm, POOL); o.count = 0; o.frustumCulled = false; o.castShadow = B0; if (B0) { o.customDepthMaterial = this.skin.depth; for (const k of ['aA', 'aB']) { const q = new THREE.InstancedBufferAttribute(new Float32Array(POOL * 3), 3); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); } } B.scene.add(o); return o; });
     this.goo = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 12, 9), new THREE.MeshStandardMaterial({ color: '#6fd400', emissive: '#3f9a00', emissiveIntensity: .8, roughness: .15 }), SPIT.max); this.goo.count = 0; this.goo.frustumCulled = false; B.scene.add(this.goo); this.G = []; this.gT = 0;
   }
@@ -24,7 +24,7 @@ export class Horde {
   pack(again = 0) {
     const B = this.B, X = B.mechs.filter(m => m.alive); if (!X.length) return; const g = B.me.alive && Math.random() < .6 ? B.me : X[Math.floor(Math.random() * X.length)], p = V(); let best = -1e9;
     for (let i = 0; i < 12; i++) { const t = rand(0, 6.28), r = rand(32, 52); cellPos(nearCell(clamp(g.pos.x + Math.cos(t) * r, -W + 8, W - 8), clamp(g.pos.z + Math.sin(t) * r, -D + 6, D - 6), 0), a); const v = Math.min(40, a.distanceTo(g.pos)) + rand(0, 6); if (v > best) { best = v; p.copy(a); } }
-    if (!findPath(p.x, p.z, g.pos.x, g.pos.z, p.y, g.pos.y)) { if (again < 3) this.pack(again + 1); else this.t = 2; return; } // 건물에 둘러싸여 못 나오는 자리는 거른다
+    if (!findPath(p.x, p.z, g.pos.x, g.pos.z, p.y, g.pos.y)) { if (again < 5) this.pack(again + 1); return; } // 건물에 둘러싸여 못 나오는 자리는 거른다
     for (let i = 0; i < ZPACK && this.L.length < ZMAX; i++) { const q = V(); cellPos(nearCell(clamp(p.x + rand(-7, 7), -W + 4, W - 4), clamp(p.z + rand(-7, 7), -D + 4, D - 4), 0), q); if (!sees(c.copy(p).setY(p.y + 1.3), a.copy(q).setY(q.y + 1.3))) q.copy(p); q.x += rand(-.9, .9); q.z += rand(-.9, .9); this.add(q, ++this.n % 20 === 0 ? 2 : this.n % 4 === 0 ? 1 : 0); }
   }
   add(p, k) {
@@ -38,7 +38,6 @@ export class Horde {
   }
   update(dt) {
     const B = this.B; this.L = this.L.filter(o => o.alive); this.turn++;
-    if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = ZEVERY; this.pack(); }
     this.asked = false; this.nb = [0, 0]; let n = 0; for (const o of this.L) { this.walk(o, dt); this.pose(o, n++); }
     this.gone = this.gone.filter(o => { if ((o.dt += dt) > DEAD) return false; this.pose(o, n++); return true; });
     this.globs(dt); this.mesh.forEach((m, i) => { m.count = i % 3 ? n : this.nb[i && 1]; if (n && !(i % 3)) m.geometry.attributes.aA.needsUpdate = m.geometry.attributes.aB.needsUpdate = true; if (n) m.instanceMatrix.needsUpdate = true; });

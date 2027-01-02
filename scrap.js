@@ -7,7 +7,7 @@ import * as S from './sound.js';
 
 const V = () => new THREE.Vector3(), a = V(), c = V(), s3 = V(), M = new THREE.Matrix4(), Q = new THREE.Matrix4(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
 const rand = (x, y) => x + Math.random() * (y - x), clamp = (x, l, h) => Math.max(l, Math.min(h, x)), wrap = x => Math.atan2(Math.sin(x), Math.cos(x));
-export const MAX = 12, EVERY = 14, PACK = 6, DROP = 3, KEEP = 25, BUFF = 15, ATK = 1.5, DEF = .5, HEAL = .4; // 한꺼번에 있는 수, 나오는 간격, 한 번에 나오는 수, 몇 마리마다 아이템 하나, 아이템이 남는 시간, 효과 시간, 공격 배율, 받는 피해 배율, 수리 비율
+export const MAX = 12, PACK = 6, DROP = 3, KEEP = 25, BUFF = 15, ATK = 1.5, DEF = .5, HEAL = .4; // 한꺼번에 있는 수, 한 번에 나오는 수, 몇 마리마다 아이템 하나, 아이템이 남는 시간, 효과 시간, 공격 배율, 받는 피해 배율, 수리 비율
 export const ITEMS = [{ name: '수리 팩', css: '#7dffa0', hex: '#1fc45c', tip: '내구도 40% 회복' }, { name: '공격력 증가', css: '#ffb347', hex: '#f07a12', tip: `${BUFF}초 동안 공격력 1.5배` }, { name: '방화벽', css: '#e4e9ff', hex: '#b9c0dc', tip: `${BUFF}초 동안 받는 피해 절반` }];
 
 // 톱날을 두른 외바퀴. 바퀴만 구르고 가운데 몸통은 수평을 지킨다
@@ -78,11 +78,12 @@ export class Loot {
 }
 export class Scrap {
   constructor(B, mat) {
-    this.B = B; this.t = 5; this.mobs = []; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '잡몹' };
+    this.B = B; this.mobs = []; this.own = { alive: true, boss: true, team: 1, yaw: 0, safe: 0, name: '잡몹' };
     const im = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; B.scene.add(o); return o; };
     this.mesh = [wheel(), hub(), hound(), leg(0), leg(1)].map(g => { const o = im(g, mat, MAX * 2); o.castShadow = true; return o; });
   }
   clear() { for (const o of this.mesh) { this.B.scene.remove(o); o.geometry.dispose(); o.dispose(); } for (const o of this.mobs) o.alive = false; this.mobs = []; }
+  pack() { for (let i = 0; i < PACK && this.mobs.length < MAX; i++) this.spawn(); }
   spawn(again = 0) {
     const B = this.B, L = B.mechs.filter(m => m.alive); if (!L.length) return; const g = B.me.alive && Math.random() < .6 ? B.me : L[Math.floor(Math.random() * L.length)], X = B.boss; let best = -1e9; const p = V();
     for (let i = 0; i < 10; i++) { const t = rand(0, 6.28), r = rand(26, 44); cellPos(nearCell(clamp(g.pos.x + Math.cos(t) * r, -W + 6, W - 6), clamp(g.pos.z + Math.sin(t) * r, -D + 5, D - 5), 0), a); const v = Math.min(30, X?.alive ? X.pos.distanceTo(a) : 30) + (a.distanceTo(g.pos) < 18 ? -40 : 0) + rand(0, 8); if (v > best) { best = v; p.copy(a); } }
@@ -93,7 +94,6 @@ export class Scrap {
   update(dt) {
     const B = this.B; 
     this.mobs = this.mobs.filter(o => { if (o.alive) return true; this.drop(o); return false; });
-    if (B.boss?.alive && (this.t -= dt) <= 0) { this.t = EVERY; for (let i = 0; i < PACK && this.mobs.length < MAX; i++) this.spawn(); }
     const C = [0, 0]; for (const o of this.mobs) this.walk(o, dt, C[+o.dog]++);
     this.mesh.forEach((m, i) => { m.count = i < 2 ? C[0] : i < 3 ? C[1] : C[1] * 2; if (m.count) m.instanceMatrix.needsUpdate = true; });
   }
@@ -104,7 +104,8 @@ export class Scrap {
     const T = o.tgt?.alive ? o.tgt : null, x = T ? T.pos.x - P.x : 0, z = T ? T.pos.z - P.z : 0, l = Math.hypot(x, z) || 1, go = m => { o.m = m; o.st = [rand(1, 1.9), K.aim, K.dash, dog ? .45 : .9][m]; }; let gx = 0, gz = 0, sp = K.sp * o.up, turn = 4;
     if (o.m === 0) {
       if (T && o.see && l < 34) { o.path = null; const k = l > K.far ? 1 : l < K.near ? -.8 : 0; gx = x / l * k - z / l * o.side * .9; gz = z / l * k + x / l * o.side * .9; if (o.st <= 0 && o.up >= 1 && l < K.at && Math.abs(T.pos.y - P.y) < 4) { go(1); o.t = 0; o.n = 5; } }
-      else if (T) { if ((o.re -= dt) <= 0 || !o.path) { o.re = rand(2.5, 3.5); o.path = findPath(P.x, P.z, T.pos.x, T.pos.z, P.y, T.pos.y); o.pi = 1; } if (o.path && o.pi < o.path.length) { cellPos(o.path[o.pi], a); const u = a.x - P.x, w = a.z - P.z, r = Math.hypot(u, w); if (r < 1.8) o.pi++; gx = u / (r || 1); gz = w / (r || 1); } }
+      else if (T) { if ((o.re -= dt) <= 0 || !o.path) { o.re = rand(2.5, 3.5); o.path = findPath(P.x, P.z, T.pos.x, T.pos.z, P.y, T.pos.y); o.pi = 1; if (o.path) o.lost = 0; else if ((o.lost = (o.lost || 0) + 1) > 240) { o.alive = false; return; } } // 갈 길이 없는 채로 오래 갇히면 사라져 다음 떼를 막지 않는다
+      if (o.path && o.pi < o.path.length) { cellPos(o.path[o.pi], a); const u = a.x - P.x, w = a.z - P.z, r = Math.hypot(u, w); if (r < 1.8) o.pi++; gx = u / (r || 1); gz = w / (r || 1); } }
     } else if (o.m === 1) { turn = 7; if (!dog) o.ph -= dt * 24 * (1 - o.st / K.aim); if (!dog && Math.random() < dt * 30) B.fx.spark(P.x + Math.sin(o.yaw) * .5, P.y + .1, P.z + Math.cos(o.yaw) * .5, UP, 2, 1); if (!T) go(0); else if (o.st <= 0) { go(2); o.dx = x / l; o.dz = z / l; o.vel.x = o.dx * K.v * .86; o.vel.z = o.dz * K.v * .86; S.whoosh(P); B.fx.dust(P.x, P.y, P.z, 1.6); } }
     else if (o.m === 2) { gx = o.dx; gz = o.dz; sp = K.v; if (!dog && Math.random() < dt * 22) B.fx.spark(P.x, P.y + .1, P.z, UP, 1, 1); if (o.st <= 0) { go(0); o.side *= -1; } }
     else if (o.st <= 0) { go(0); o.side *= -1; }
