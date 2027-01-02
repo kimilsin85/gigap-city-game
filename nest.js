@@ -1,6 +1,6 @@
 // 프록시의 대형 드론: 분리, 직접 조종, 자폭, 5초 뒤 재소환. AI가 탄 기체에서는 드론이 스스로 난다
 import * as THREE from 'three';
-import { W, D, groundAt, ceilAt, pushOut, ray, hitN, sees, MAP } from './world.js';
+import { reach, fall, W, D, groundAt, ceilAt, pushOut, ray, hitN, sees, MAP } from './world.js';
 import { bulletOf } from './fx.js';
 import { FAN, GUNS } from './proxy.js';
 import * as S from './sound.js';
@@ -34,10 +34,10 @@ export function blow(B, o) {
 function matrix(o) { return M.makeRotationFromEuler(EU.set(o.pitch * .55 + o.tx, o.yaw, o.tz)).setPosition(o.pos.x, o.pos.y + MID, o.pos.z); }
 function fire(B, o, dir, sp) {
   const fx = B.fx, m = o.owner, snd = m.pilot === o ? null : o.pos, G = GUN; o.fireT = G.rate + Math.min(0, Math.max(o.fireT, -.03)); o.ammo--; o.side *= -1; o.kick = 1; matrix(o); b.set(GUNS[0] * o.side, GUNS[1], GUNS[2]).applyMatrix4(M);
-  c.set(dir.x + rand(-sp, sp), dir.y + rand(-sp, sp), dir.z + rand(-sp, sp)).normalize(); const wall = ray(o.eye, c, G.range), t = B.hitMech(o.eye, c, wall, m.team, m), len = B.hitT; B.smash.ray(o.eye, c, len, G.dmg, m); e.copy(o.eye).addScaledVector(c, len); d.subVectors(e, b); const l = d.length(); d.divideScalar(l || 1);
+  c.set(dir.x + rand(-sp, sp), dir.y + rand(-sp, sp), dir.z + rand(-sp, sp)).normalize(); const RG = reach(), wall = ray(o.eye, c, RG), t = B.hitMech(o.eye, c, wall, m.team, m), len = B.hitT; B.smash.ray(o.eye, c, len, G.dmg, m); e.copy(o.eye).addScaledVector(c, len); d.subVectors(e, b); const l = d.length(); d.divideScalar(l || 1);
   fx.tracer(b, d, l, bulletOf(m, B), .08); if (!(m.pilot === o && B.pilotFP)) fx.muzzle(b, d, .5); fx.flash(b.x, b.y, b.z, 40, .06); S.play('mg', snd, snd ? .55 : .85, 1.08, snd ? .04 : 0); o.gT = .001;
-  if (t) { const p = e.clone(); B.dent(t, o.eye, c, p, .55); B.src = o; B.hurt(t, G.dmg, m, p, 'hit'); B.src = null; fx.spark(p.x, p.y, p.z, a.copy(c).negate(), 4, 1); }
-  else if (len < G.range - .1) { ray(o.eye, c, G.range); fx.spark(e.x, e.y, e.z, hitN, 3); if (!B.dents.onWall(e, c, .6) && MAP === 'park') fx.mark(e.x, e.y, e.z, hitN, .5); }
+  if (t) { const p = e.clone(); B.dent(t, o.eye, c, p, .55); B.src = o; B.hurt(t, G.dmg * fall(len, G.range), m, p, 'hit'); B.src = null; fx.spark(p.x, p.y, p.z, a.copy(c).negate(), 4, 1); }
+  else if (len < RG - .1) { ray(o.eye, c, RG); fx.spark(e.x, e.y, e.z, hitN, 3); if (!B.dents.onWall(e, c, .6) && MAP === 'park') fx.mark(e.x, e.y, e.z, hitN, .5); }
 }
 function brain(B, o, dt) { // AI 드론: 표적 위를 돌며 쏘고, 부서지기 직전이면 달려들어 자폭한다
   const k = o.ctl, m = o.owner; k.mx = k.mz = k.up = k.fire = k.boom = 0; o.a += dt * .5;

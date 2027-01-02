@@ -310,6 +310,10 @@ export function pushOut(p, r, h) {
 }
 // 광선이 처음 닿는 거리와 면. 닿지 않으면 max
 export const hitN = new THREE.Vector3();
+// 탄이 날아가는 끝(m). 맵을 가로지르고도 남는 길이라 벽이나 적에 닿기 전에 사라지지 않는다
+export const reach = () => W > 250 ? 640 : 420;
+// 사거리(R)를 넘긴 탄은 차츰 약해진다. 사거리의 2배에서 70%, 3배부터 40%
+export const fall = (l, R) => l <= R ? 1 : Math.max(.4, 1 - .3 * (l - R) / R);
 export function ray(o, d, max) {
   let best = max; hitN.set(0, 1, 0);
   if (d.y < 0) { const t = -o.y / d.y; if (t < best) best = Math.max(0, t); }
